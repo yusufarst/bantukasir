@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-6 under D-088, 18 October 2026 (Asia/Jakarta); corrected under D-089, 18 October 2026: OPR-04, because no restore drill runs on the VPS (finding B-1 of the RF-6 review); amended by TASK-002, 19 October 2026: section 5, the backup store's usage as a fifth item of the system status, by the Owner's answer (COPY_DECK section 22); amended under D-146, 29 November 2026: RB-13's Cloudflare ranges, the new RB-14, and section 9 |
+| Status | CURRENT — written in RF-6 under D-088, 18 October 2026 (Asia/Jakarta); corrected under D-089, 18 October 2026: OPR-04, because no restore drill runs on the VPS (finding B-1 of the RF-6 review); amended by TASK-002, 19 October 2026: section 5, the backup store's usage as a fifth item of the system status, by the Owner's answer (COPY_DECK section 22); amended under D-146, 29 November 2026: RB-13's Cloudflare ranges, the new RB-14, and section 9; amended under D-147, 29 November 2026: RB-14's phase A in one session, A.2, E.11, F.1 and G.4, and section 9 |
 | Phase | P9 — operator procedures, scheduled commands, the evidence of the system status, monitoring, incident response and maintenance |
 | Replaces | The maintenance, reconciliation, monitoring and incident paragraphs of `docs/09-operations/legacy/09-DEPLOYMENT-OPS.md` and `docs/09-operations/legacy/P9-OPERATIONS.md` (LEGACY — SUPERSEDED, [LEGACY_INDEX](../00-governance/LEGACY_INDEX.md) section 15) |
-| Decisions | D-034, D-048, D-049, D-063, D-068, D-072, D-073, D-087, D-088, D-089, D-146; [ADR-010](../adr/ADR-010-independent-backup-and-recovery-key-custody.md), [ADR-011](../adr/ADR-011-release-pipeline-environments-and-production-operation.md) |
+| Decisions | D-034, D-048, D-049, D-063, D-068, D-072, D-073, D-087, D-088, D-089, D-146, D-147; [ADR-010](../adr/ADR-010-independent-backup-and-recovery-key-custody.md), [ADR-011](../adr/ADR-011-release-pipeline-environments-and-production-operation.md) |
 | Related | [ENVIRONMENTS](ENVIRONMENTS.md), [BACKUP_RECOVERY](BACKUP_RECOVERY.md), [SECURITY_MODEL](../05-security/SECURITY_MODEL.md) section 14, [ROUTE_CONTRACTS](../03-workflows/ROUTE_CONTRACTS.md) section 7, [PRODUCTION_DATA_SAFETY](../00-governance/PRODUCTION_DATA_SAFETY.md) |
 
 How the operator runs and watches an installation, and what is done when something goes wrong. Rules are numbered `OPR-nn`; runbooks `RB-nn` share their numbering with BACKUP_RECOVERY and RELEASE_PROCESS; identifiers are permanent. Every operation here is the operator's, a person with technical access to the server; no AI agent performs any of them (D-088, question 20). The runbooks name no real address, account or credential (SECURITY_MODEL SEC-SECRET-05).
@@ -185,16 +185,41 @@ A backup that keeps failing for more than a day is reported to the Owner.
 | Dependencies | CI checks advisories on every build; the operator and the planning agent review them monthly and before every release (THR-14); a fix is an ordinary release |
 | Cloudflare ranges | Re-read at every release and quarterly, for the firewall and the allow-list of the ingress (ENVIRONMENTS ENV-21, ENV-23); a change of the allow-list is followed by RB-14 part E |
 
-### RB-14 — The BantuKasir ingress on a shared proxy (D-146)
+### RB-14 — The BantuKasir ingress on a shared proxy (D-146, D-147)
 
 ENVIRONMENTS ENV-23, ENV-24 and section 9.1. The operator runs it; no agent reaches the server, Cloudflare or a credential (ENV-03). The gate credential and the origin-pull key are made and handled where no AI agent session watches the terminal or the screen. Only the sanitized results go to the Owner: status codes, yes or no, dates. Hostnames, the server's address, the hash, the key and the service's name stay on the server and in the operator's private record.
 
-Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>` the server's address, `<DYNAMIC>` the folder of the proxy's dynamic files (the one that holds `bantukasir-tls.yaml`), and `<PROXY_CERT_DIR>` the certificate folder as that file names it inside the proxy.
+Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>` the server's address, `<DYNAMIC>` the folder of the proxy's dynamic files (the one that holds `bantukasir-tls.yaml`), and `<PROXY_CERT_DIR>` the certificate folder as that file names it inside the proxy. With the mount the operator recorded, `/data/coolify/proxy` on the host is `/traefik` in the proxy, so `<DYNAMIC>` is a folder under `/data/coolify/proxy` and `<PROXY_CERT_DIR>` a path under `/traefik`.
+
+**Phase A in one session (gate TARGET-STAGING; D-147).** The operator closes phase A of ENVIRONMENTS section 17 in this order, in one session, and sends the Owner one sanitized report. It reuses every result already recorded in ENVIRONMENTS section 17.1 and repeats none of them.
+
+1. Before anything is installed, record in the private record, with only the sanitized result reported:
+   - **R-TGT-01:** the exposed key's kind, and whether it still works anywhere. A key still in use is replaced as ENVIRONMENTS section 16 says for its kind, and only that key. Then the old key is recorded as no longer working. If it is the origin certificate's key, RB-07 replaces the certificate before step 3, and its new expiry is recorded.
+   - **Item 2:** Coolify's version, from its dashboard; the operating system's release (`cat /etc/os-release`), a long-term-support release that Coolify supports; that the upgrade timer installs security updates (`systemctl cat apt-daily-upgrade.timer` and the unattended-upgrades origins, or the distribution's equivalent); and the personal account with `sudo` that the operator signs in with.
+   - **Item 1:** that the available memory of 14,279 MiB was read with the other services running as usual (`free -m` again, if unsure); the region and the provider.
+   - **Item 3:** that the origin certificate names exactly the two hostnames: `openssl x509 -in <origin certificate> -noout -ext subjectAltName`.
+   - **Item 9:** the free-tier record of ENVIRONMENTS section 15, read again against the providers' current terms.
+   - **Item 5 for staging:** that staging's database, roles and marker were created by the reviewed script of ENV-30, `database/setup/setup.sql`, with the role names and passwords given at run time. If they were created another way, it is a stop for the Owner: recreating staging's empty database by that script is a destructive operation that needs his approval of that exact operation. The privilege test of DB01 on the target is TASK-045's (its scope item 2). Question 39 does not hold staging's part: staging runs the version pinned now, 18.6. If the Owner raises the pin to 18.7, staging moves to 18.7 as a minor update that keeps its data, before its next deployment (ENVIRONMENTS section 17.1, TD-TGT-01).
+2. Part A below; A.1 and A.2 are already recorded and are not repeated.
+3. Parts B to E, for staging.
+4. **Item 4, staging's separation (ENV-02)**, as far as it exists before the first deployment:
+   - staging's database is not production's;
+   - staging's bucket is not production's;
+   - staging's hostname is not production's.
+
+   Staging's file volume, application key, secrets and recovery key pair are made at its first deployment (TASK-044, RB-14 part F, BKP-20), and AC-045-02 proves them by fingerprint (ENVIRONMENTS section 17, phase A, D-147).
+5. Report to the Owner, with nothing that identifies the server:
+   - the results of step 1;
+   - E.1 to E.9;
+   - "R-TGT-01 closed, yes or no";
+   - "separation as far as it exists, yes or no".
+
+   Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141.
 
 **A. Before, read only (once)**
 
-1. The proxy is Traefik v3: `docker inspect --format '{{.Config.Image}}' coolify-proxy`. Another major version is a stop for the Owner: the templates are written for v3.
-2. The entry points are `http` and `https`, as Coolify's catchall router names them. Record, from the proxy's static configuration (`docker inspect --format '{{json .Args}}' coolify-proxy` and its configuration file), each entry point's `forwardedHeaders` and any redirection set on an entry point. Section 10's client address needs the forwarded headers trusted from Cloudflare's ranges only. If that is not already so, it is a stop for the Owner: the static configuration is shared and is not changed here.
+1. The proxy is Traefik v3: recorded on 29 November 2026 as v3.7. Another major version later is a stop for the Owner, because the templates are written for v3.
+2. Recorded on 29 November 2026: the entry points `http` (`:80`) and `https` (`:443`), and no `forwardedHeaders` in the proxy's arguments, environment or static files. This is not a stop: the application restores the visitor's address from Cloudflare (ENVIRONMENTS section 10, D-147). At part F, record the proxy's own address on the network that it shares with the staging application, for `APP_TRUSTED_PROXIES`: `docker inspect --format '{{range $n, $v := .NetworkSettings.Networks}}{{$n}} {{$v.IPAddress}}{{"\n"}}{{end}}' coolify-proxy`, compared with the same command on the application's container. Record also whether the static configuration sets a redirection on an entry point (E.7).
 3. No file yet uses the ingress's names: `grep -rlwE 'bantukasir-(aop|cf-allowlist|https-redirect|noindex|no-store|staging-(auth|gate|health|up|main|closed|http)|production-(main|closed|http))' <DYNAMIC>` prints nothing.
 4. The baseline: `curl -sS -o /dev/null -w '%{http_code}\n' https://<host>/` for `<STAGING>`, `<PRODUCTION>` and one hostname of the other service. Record the three codes.
 5. In the Cloudflare account's dashboard: SSL/TLS, Origin Server, Authenticated Origin Pulls, the per-hostname kind, offers "Upload certificate" with no charge. If it does not, stop for the Owner: the other way is Cloudflare's API with a token, which is a new access key that needs his approval. Nothing at the zone level or the global level is changed, now or later.
@@ -256,8 +281,16 @@ On the server:
 8. A.4's codes are unchanged for `<PRODUCTION>` and the other service.
 9. `docker logs --since 10m coolify-proxy 2>&1 | grep -iE 'error|bantukasir'` shows nothing beyond, while staging has no application, that the service of `bantukasir-staging-main` and `bantukasir-staging-up` does not exist.
 10. Once a BantuKasir application exists: `docker inspect --format '{{json .Config.Labels}}' <container>` shows, on every `traefik.http.routers.*` key of its hostname, the middlewares of F.1 with `@file`, `tls.options=bantukasir-aop@file` on each HTTPS router, and no `certresolver`.
+11. Once a BantuKasir application exists, the visitor's address (D-147), from the operator's machine through Cloudflare, where `<host>` is the environment's hostname:
+    - wait 60 seconds after any other request from this machine to `<host>`, so that the bucket before sign-in starts empty;
+    - read the machine's own public address as Cloudflare sees it on that hostname, which Cloudflare's edge answers itself: `curl -s https://<host>/cdn-cgi/trace | grep '^ip='`;
+    - send 125 requests of `/up` with forged headers, timed: `time (for i in $(seq 125); do curl -s -o /dev/null -w '%{http_code}\n' -H 'CF-Connecting-IP: 192.0.2.1' -H 'X-Forwarded-For: 192.0.2.2' https://<host>/up; done | sort | uniq -c)`. At least one answer is `429`;
+    - the environment's Owner reads the newest "THROTTLED" entry on Riwayat keamanan. Its time is within this run. Its address is the address read above, never `192.0.2.1`, `192.0.2.2`, a Cloudflare address, a private address or the proxy's;
+    - no `429` in a loop that took longer than 60 seconds means one repeat. No `429` in a loop of 60 seconds or less, or no `429` at the repeat, is part H and a stop for the Owner: the buckets split, which is the sign of an edge's address. Another address is part H and a stop for the Owner too. On a proxy whose address changed after a restart, the address is the proxy's: set the new one in `APP_TRUSTED_PROXIES` by F.1, restart the application and repeat E.11.
 
-Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown), "log clean, yes or no" and, after a deployment, "labels as F.1, yes or no". Any other result is part H, then a stop for the Owner.
+    Cloudflare's Pseudo IPv4 must not be set to "Overwrite Headers", because it would replace the visitor's address. Repeat E.11 after every restart of the proxy, which `docker inspect --format '{{.State.StartedAt}}' coolify-proxy` shows. On production, the Owner signs in before the requests, or a minute after them.
+
+Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown), "log clean, yes or no" and, after a deployment, "labels as F.1, yes or no" and "E.11 address is the machine's own, yes or no". Any other result is part H, then a stop for the Owner.
 
 **F. At every deployment and rollback of staging** (RELEASE_PROCESS RB-20 step 3, RB-22)
 
@@ -268,7 +301,9 @@ Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown),
    - its HTTP router: `middlewares=bantukasir-cf-allowlist@file,bantukasir-https-redirect@file`.
 
    Put the HTTPS service's name from those labels into the staging file for `bantukasir-staging-main` and `bantukasir-staging-up`, by B.5 and D.3.
-2. After each deployment or rollback: E.1 to E.10, with the application's answers.
+
+   In the application's settings, `APP_TRUSTED_PROXIES` is the proxy's own address of A.2 and Cloudflare's published ranges, comma-separated, never a network's range and never a wildcard (ENVIRONMENTS sections 10 and 11). At the first deployment the proxy's address is provisional. After the deployment, compare it by A.2's command on the proxy and on the application's container. If it differs, set the address of the network they share, restart the application, and then run E.11. A difference at the first deployment is not a stop.
+2. After each deployment or rollback: E.1 to E.11, with the application's answers.
 3. A check that fails while the application runs: stop the staging application in Coolify, which leaves the fallback answering with the gate; report to the Owner. Never remove the labels' references to reach the application without the gate.
 4. A change of the application's domain, or Coolify's "reset to defaults" of its labels, makes Coolify write its labels again: repeat F.1 and E.10 before anyone uses staging.
 
@@ -277,7 +312,7 @@ Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown),
 1. Associate the same per-hostname certificate with `<PRODUCTION>` in the dashboard (C.1, C.3). Its key is not needed again, and the CA file is already on the proxy.
 2. Fill the production template with `<PRODUCTION_HOSTNAME>` and `<COOLIFY_PRODUCTION_HTTPS_SERVICE>`, or `bantukasir-production-pending`; B.5; install it as in D.3.
 3. Check as E, on `<PRODUCTION>`: through Cloudflare before the installation, `418` with no gate; E.4 to E.9.
-4. At PRODUCTION-DEPLOY, in Coolify's settings of the production application, as F.1 without the gate: "Readonly labels" off; one domain; no published port; no preview deployments; its HTTPS router `middlewares=bantukasir-cf-allowlist@file`, `tls.options=bantukasir-aop@file`, no `tls.certresolver`; its HTTP router as in F.1; the service's name into the production file. After the deployment: the shop's own answer through Cloudflare, and E.4 to E.10.
+4. At PRODUCTION-DEPLOY, in Coolify's settings of the production application, as F.1 without the gate: "Readonly labels" off; one domain; no published port; no preview deployments; its HTTPS router `middlewares=bantukasir-cf-allowlist@file`, `tls.options=bantukasir-aop@file`, no `tls.certresolver`; its HTTP router as in F.1; `APP_TRUSTED_PROXIES` as in F.1; the service's name into the production file. After the deployment: the shop's own answer through Cloudflare, and E.4 to E.11. E.11's requests run before the shop opens, and the address is read by the Owner on Riwayat keamanan.
 
 **H. Rollback of the ingress, per environment**
 
@@ -312,6 +347,7 @@ At OP-01 the operator records privately, for RB-10: the Owner's telephone number
 | Weekly | Remote re-verification of the latest weekly copy | — |
 | Monthly | — | Restore drill RB-02 and its record; review of advisories; look at the system status and the store's usage |
 | Quarterly | — | Cloudflare ranges, for the firewall and the ingress's allow-list (ENV-21, RB-14) |
+| Weekly, and after a server or Coolify update | — | The proxy's start time against the last RB-14 step E.11; a newer start is followed by E.11 (D-147) |
 | Yearly | — | Database passwords rotated (ENVIRONMENTS section 16); free-tier record checked (ENVIRONMENTS section 15); sealed-copy check (BKP-21); full recovery estimate (BACKUP_RECOVERY section 12); certificate expiry checked, the origin-pull certificate's too (ENVIRONMENTS section 16) |
 
 These routine operations are the standing instruction of OPR-01 once the Owner has approved this runbook at gate RELEASE.
