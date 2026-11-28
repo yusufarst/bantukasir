@@ -202,7 +202,14 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 **B. The materials, on the operator's machine**
 
 1. The gate credential: a random password of at least 24 characters in the password manager; its hash by `htpasswd -nB -C 12 <user>`, which asks for the password and keeps it out of the shell's history.
-2. The origin-pull certificate: `openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=bantukasir-origin-pull" -keyout aop.key -out aop.pem`. Record its expiry date (ENVIRONMENTS section 16).
+2. The origin-pull certificate. Cloudflare takes a client leaf certificate and refuses a root CA. A self-signed certificate made by `openssl req -x509` is a CA (`CA:TRUE`), so it is never used.
+   - Run `bash scripts/operations/ingress/origin-pull-certificate.sh make <new empty folder>`, with OpenSSL 3, from a copy of the repository on the operator's machine. It writes the following, then deletes the CA's private key:
+     - `ca.pem`, a dedicated trust CA: `CA:TRUE` with path length 0, key usage `keyCertSign` and `cRLSign`, 760 days;
+     - `leaf.pem`, the client leaf: `CA:FALSE`, key usage `digitalSignature`, extended key usage `clientAuth`, issued by `ca.pem`, 730 days;
+     - `leaf.key`, the leaf's key.
+   - It ends with `ORIGIN PULL CERTIFICATE OK` and both expiry dates only when every property holds: both basic constraints, the key usages, the client purpose, the chain from the leaf to the CA (`openssl verify -purpose sslclient`), a leaf that is not self-signed, the key matching the leaf, and no CA key left. Otherwise it prints `FAIL <reason>`, and nothing is uploaded or installed.
+   - `bash scripts/operations/ingress/origin-pull-certificate.sh check <folder>` repeats the proof at any time on `ca.pem`, `leaf.pem` and `leaf.key`.
+   - Record the leaf's expiry date (ENVIRONMENTS section 16).
 3. Cloudflare's ranges, from `https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`, as one JSON list of strings (ENV-21).
 4. Copies of the three templates of `scripts/operations/ingress/`, filled:
    - common: `<PROXY_CERT_DIR>`, and the ranges in place of the whole list `["<CLOUDFLARE_PUBLISHED_RANGES>"]`, brackets included, so that `sourceRange` is one flat list of strings;
@@ -219,13 +226,13 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 
 **C. Cloudflare first**
 
-1. In the dashboard (A.5), upload `aop.pem` and `aop.key` as a per-hostname certificate and enable it for `<STAGING>` alone. Cloudflare now offers the certificate; the proxy does not ask for it yet, so nothing changes.
-2. Once the upload shows as active: delete `aop.key`. On a solid-state or journaling drive a deletion is not a secure erasure; the key can be replaced at any time (ENVIRONMENTS section 16). `aop.pem` is public.
+1. In the dashboard (A.5), upload `leaf.pem` and `leaf.key` as a per-hostname certificate, the leaf only, never `ca.pem`. Then associate it with `<STAGING>` alone, which enables it for that hostname. Record the certificate's identifier in the private record. Cloudflare now presents the leaf; the proxy does not ask for it yet, so nothing changes.
+2. Once the upload shows as active: delete `leaf.key`. On a solid-state or journaling drive a deletion is not a secure erasure; the pair can be replaced at any time (ENVIRONMENTS section 16). `leaf.pem` and `ca.pem` are public.
 3. Repeat A.4: the three codes are unchanged.
 
 **D. Install**
 
-1. Put `aop.pem`, named `bantukasir-aop-ca.pem`, in the host folder that the proxy sees as `<PROXY_CERT_DIR>`, beside the origin certificate.
+1. Put `ca.pem`, named `bantukasir-aop-ca.pem`, in the host folder that the proxy sees as `<PROXY_CERT_DIR>`, beside the origin certificate. The proxy trusts this CA, never the leaf itself. `leaf.key` never reaches the server.
 2. Put the two filled files in `/root/bantukasir-ingress/`, a folder of mode `700` on the same filesystem as `<DYNAMIC>`, each file owner root and mode `600`. Keep a copy of each there.
 3. Install the common file first, then the staging file. For each file `<f>`: `install -m 600 -o root -g root /root/bantukasir-ingress/<f> <DYNAMIC>/<f>.tmp`, then `mv <DYNAMIC>/<f>.tmp <DYNAMIC>/<f>`. The proxy reads only names ending `.yaml`, `.yml` or `.toml`, so it sees each file whole. The common file alone defines no router and changes no answer. The proxy reloads them; nothing restarts.
 
@@ -239,7 +246,7 @@ Through Cloudflare, from the operator's machine:
 
 Direct to the server, from the same machine, which is not Cloudflare:
 
-4. The proxy asks for BantuKasir's client certificate: `openssl s_client -connect <ORIGIN>:443 -servername <STAGING> < /dev/null 2>&1 | grep -A2 'Acceptable client certificate CA names'` names `CN = bantukasir-origin-pull`.
+4. The proxy asks for BantuKasir's client certificate: `openssl s_client -connect <ORIGIN>:443 -servername <STAGING> < /dev/null 2>&1 | grep -A2 'Acceptable client certificate CA names'` names the CA, `bantukasir-origin-pull-ca`.
 5. And refuses without it: `curl -skS -o /dev/null -w '%{http_code}\n' --resolve <STAGING>:443:<ORIGIN> https://<STAGING>/` prints `000`, with curl's error for a refused handshake or a required certificate. An HTTP code means the client certificate is not enforced.
 6. A mismatched name: `curl -skS -o /dev/null -w '%{http_code}\n' -H 'Host: <STAGING>' https://<ORIGIN>/` answers `421`. A `403` means the hostname's TLS option fell back to the default, which E.4 then shows too.
 7. Port 80: `curl -sS -o /dev/null -w '%{http_code}\n' --resolve <STAGING>:80:<ORIGIN> http://<STAGING>/` answers `403`, or, only where A.2 recorded a redirection on the entry point, a redirect to `https://<STAGING>/` with no body of BantuKasir.
@@ -267,7 +274,7 @@ Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown),
 
 **G. Production, in phase C and at PRODUCTION-DEPLOY**
 
-1. Enable the same per-hostname certificate for `<PRODUCTION>` in the dashboard (C.1, C.3); the key is not needed again.
+1. Associate the same per-hostname certificate with `<PRODUCTION>` in the dashboard (C.1, C.3). Its key is not needed again, and the CA file is already on the proxy.
 2. Fill the production template with `<PRODUCTION_HOSTNAME>` and `<COOLIFY_PRODUCTION_HTTPS_SERVICE>`, or `bantukasir-production-pending`; B.5; install it as in D.3.
 3. Check as E, on `<PRODUCTION>`: through Cloudflare before the installation, `418` with no gate; E.4 to E.9.
 4. At PRODUCTION-DEPLOY, in Coolify's settings of the production application, as F.1 without the gate: "Readonly labels" off; one domain; no published port; no preview deployments; its HTTPS router `middlewares=bantukasir-cf-allowlist@file`, `tls.options=bantukasir-aop@file`, no `tls.certresolver`; its HTTP router as in F.1; the service's name into the production file. After the deployment: the shop's own answer through Cloudflare, and E.4 to E.10.
@@ -280,6 +287,15 @@ Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown),
 4. Production the same way with its own file. The common file goes only when neither environment's file stays, because both use it.
 5. Triggers: any change of A.4's codes for the other service or production, an error in E.9, E.1 not `401`, E.4 to E.7 not as written, or E.10 not as F.1.
 6. Never change `bantukasir-tls.yaml`, Coolify's own files, the other service's configuration, the zone, the shared firewall or the proxy's static configuration.
+
+**I. Renewal of the origin-pull certificate** (at least 60 days before the leaf's expiry, or after a suspected leak; Cloudflare also notifies 30 and 14 days before)
+
+The origin drops Cloudflare's requests once the leaf expires, so the new pair is trusted first and used second.
+
+1. Make a new pair by B.2 in a new empty folder: a new CA and a new leaf, because no CA key is kept.
+2. Put the new `ca.pem` beside the old one as `bantukasir-aop-ca-<its expiry date>.pem`, a name no earlier CA used. Add it as a second entry of the common file's `caFiles`, then check that file by B.5 and install it by D.3. The proxy now trusts both CAs. Then E.4 to E.6.
+3. Upload the new `leaf.pem` and `leaf.key` in the dashboard and associate them with each BantuKasir hostname. Cloudflare uses the most recently deployed certificate of a hostname. Delete `leaf.key` (C.2), then repeat E.1 to E.7.
+4. Once the new leaf is in use for every hostname, delete the old certificate in the dashboard. Then remove the old CA from `caFiles`, install the common file by B.5 and D.3, and delete the old CA file from the proxy's folder. Repeat E.4 to E.7 and record the new expiry dates.
 
 ## 8. Owner recovery facts set at installation
 
