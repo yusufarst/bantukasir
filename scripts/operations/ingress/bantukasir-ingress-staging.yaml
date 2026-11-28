@@ -1,0 +1,62 @@
+{
+  "http": {
+    "middlewares": {
+      "bantukasir-staging-auth": {
+        "basicAuth": {
+          "realm": "staging",
+          "removeHeader": true,
+          "users": ["<STAGING_GATE_USER>:<STAGING_GATE_BCRYPT_HASH>"]
+        }
+      },
+      "bantukasir-staging-gate": {
+        "chain": {
+          "middlewares": ["bantukasir-cf-allowlist", "bantukasir-noindex", "bantukasir-staging-auth"]
+        }
+      },
+      "bantukasir-staging-health": {
+        "chain": {
+          "middlewares": ["bantukasir-cf-allowlist", "bantukasir-noindex", "bantukasir-no-store"]
+        }
+      }
+    },
+    "routers": {
+      "bantukasir-staging-up": {
+        "rule": "Host(`<STAGING_HOSTNAME>`) && Path(`/up`) && (Method(`GET`) || Method(`HEAD`))",
+        "entryPoints": ["https"],
+        "priority": 10001,
+        "middlewares": ["bantukasir-staging-health"],
+        "service": "<COOLIFY_STAGING_HTTPS_SERVICE>@docker",
+        "tls": {
+          "options": "bantukasir-aop"
+        }
+      },
+      "bantukasir-staging-main": {
+        "rule": "Host(`<STAGING_HOSTNAME>`)",
+        "entryPoints": ["https"],
+        "priority": 10000,
+        "middlewares": ["bantukasir-staging-gate"],
+        "service": "<COOLIFY_STAGING_HTTPS_SERVICE>@docker",
+        "tls": {
+          "options": "bantukasir-aop"
+        }
+      },
+      "bantukasir-staging-closed": {
+        "rule": "Host(`<STAGING_HOSTNAME>`)",
+        "entryPoints": ["https"],
+        "priority": 9000,
+        "middlewares": ["bantukasir-staging-gate"],
+        "service": "noop@internal",
+        "tls": {
+          "options": "bantukasir-aop"
+        }
+      },
+      "bantukasir-staging-http": {
+        "rule": "Host(`<STAGING_HOSTNAME>`)",
+        "entryPoints": ["http"],
+        "priority": 10000,
+        "middlewares": ["bantukasir-cf-allowlist", "bantukasir-https-redirect"],
+        "service": "noop@internal"
+      }
+    }
+  }
+}

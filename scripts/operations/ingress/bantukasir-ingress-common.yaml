@@ -1,0 +1,42 @@
+{
+  "tls": {
+    "options": {
+      "bantukasir-aop": {
+        "minVersion": "VersionTLS12",
+        "clientAuth": {
+          "caFiles": ["<PROXY_CERT_DIR>/bantukasir-aop-ca.pem"],
+          "clientAuthType": "RequireAndVerifyClientCert"
+        }
+      }
+    }
+  },
+  "http": {
+    "middlewares": {
+      "bantukasir-cf-allowlist": {
+        "ipAllowList": {
+          "sourceRange": ["<CLOUDFLARE_PUBLISHED_RANGES>"]
+        }
+      },
+      "bantukasir-https-redirect": {
+        "redirectScheme": {
+          "scheme": "https",
+          "permanent": true
+        }
+      },
+      "bantukasir-noindex": {
+        "headers": {
+          "customResponseHeaders": {
+            "X-Robots-Tag": "noindex"
+          }
+        }
+      },
+      "bantukasir-no-store": {
+        "headers": {
+          "customResponseHeaders": {
+            "Cache-Control": "no-store"
+          }
+        }
+      }
+    }
+  }
+}

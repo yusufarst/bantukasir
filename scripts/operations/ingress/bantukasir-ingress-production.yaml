@@ -1,0 +1,33 @@
+{
+  "http": {
+    "routers": {
+      "bantukasir-production-main": {
+        "rule": "Host(`<PRODUCTION_HOSTNAME>`)",
+        "entryPoints": ["https"],
+        "priority": 10000,
+        "middlewares": ["bantukasir-cf-allowlist"],
+        "service": "<COOLIFY_PRODUCTION_HTTPS_SERVICE>@docker",
+        "tls": {
+          "options": "bantukasir-aop"
+        }
+      },
+      "bantukasir-production-closed": {
+        "rule": "Host(`<PRODUCTION_HOSTNAME>`)",
+        "entryPoints": ["https"],
+        "priority": 9000,
+        "middlewares": ["bantukasir-cf-allowlist"],
+        "service": "noop@internal",
+        "tls": {
+          "options": "bantukasir-aop"
+        }
+      },
+      "bantukasir-production-http": {
+        "rule": "Host(`<PRODUCTION_HOSTNAME>`)",
+        "entryPoints": ["http"],
+        "priority": 10000,
+        "middlewares": ["bantukasir-cf-allowlist", "bantukasir-https-redirect"],
+        "service": "noop@internal"
+      }
+    }
+  }
+}

@@ -148,10 +148,10 @@ Levels: L1 unit, L2 database, L3 concurrency, L4 HTTP, L5 browser, L6 operations
 - The advisory report of every release is recorded (THR-14); logs hold no secret or full payload (REQ-AUD-02).
 
 **SEC02 — Infrastructure exposure on the target**
-- From outside: the database port, Coolify's direct ports and the origin's 443 from a non-Cloudflare address are unreachable; SSH accepts keys only (THR-16; ENVIRONMENTS section 9).
+- From outside: the database port and Coolify's direct ports are unreachable, and BantuKasir's origin is unreachable without Cloudflare: the origin's 443 from a non-Cloudflare address, or on a shared server the checks of ENV-22 in its shared form, OPERATIONS_RUNBOOK RB-14 part E; SSH accepts keys only (THR-16; ENVIRONMENTS section 9; D-146).
 - Full (strict) TLS through Cloudflare; HSTS after verification; trusted hosts refuse other host names.
 - A forged `X-Forwarded-For` or `CF-Connecting-IP` from outside does not change the address in the security log or the rate limiter (ENVIRONMENTS section 10).
-- Staging and production share no database, volume or secret, compared by fingerprint without revealing a value; staging is behind its access gate and answers `noindex` (REQ-OPS-06, ENV-02, ENV-06).
+- Staging and production share no database, volume or secret, compared by fingerprint without revealing a value; staging is behind its access gate, except exactly `GET` and `HEAD` of `/up`, and answers `noindex` (REQ-OPS-06, ENV-02, ENV-06, D-146).
 - The backup credentials exist only in the backup container; the migration credential exists in no container; private paths are unreachable on the target (THR-15, THR-17).
 
 **AUDIT01 — Audit log and security log**
