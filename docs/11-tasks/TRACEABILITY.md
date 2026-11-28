@@ -1134,6 +1134,7 @@ The operator runs the runbooks (D-088); the Tasks prepare their tooling and the 
 | RB-11 | Owner replacement | [TASK-011](tasks/TASK-011-user-management.md), [TASK-032](tasks/TASK-032-assisted-close-notes.md) | [TASK-045](tasks/TASK-045-operations-verification.md) | OPERATIONS_RUNBOOK section 2; OPPROC01 |
 | RB-12 | Cost recovery | [TASK-036](tasks/TASK-036-reconciliation-repair.md) | [TASK-045](tasks/TASK-045-operations-verification.md) | OPERATIONS_RUNBOOK section 7; OPPROC01 |
 | RB-13 | Maintenance and updates | [TASK-012](tasks/TASK-012-application-image.md) | [TASK-045](tasks/TASK-045-operations-verification.md) | OPERATIONS_RUNBOOK section 7 |
+| RB-14 | The BantuKasir ingress on a shared proxy | — (D-146: `scripts/operations/ingress/`, `IngressTemplatesTest`) | [TASK-045](tasks/TASK-045-operations-verification.md) | OPERATIONS_RUNBOOK section 7; SEC02 |
 | RB-20 | Deploying a release | [TASK-014](tasks/TASK-014-release-pipeline.md) | [TASK-045](tasks/TASK-045-operations-verification.md), [TASK-050](tasks/TASK-050-production-pilot.md) | RELEASE_PROCESS section 6 |
 | RB-21 | Checking a release | [TASK-004](tasks/TASK-004-database-foundation.md), [TASK-014](tasks/TASK-014-release-pipeline.md) | [TASK-045](tasks/TASK-045-operations-verification.md), [TASK-050](tasks/TASK-050-production-pilot.md) | RELEASE_PROCESS section 7 |
 | RB-22 | Rolling back | [TASK-014](tasks/TASK-014-release-pipeline.md) | — | RELEASE_PROCESS section 8; exercised only when needed |

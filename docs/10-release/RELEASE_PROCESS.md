@@ -82,7 +82,7 @@ The **release integrity report** (template `docs/10-release/templates/RELEASE_IN
 
 1. The Owner's authorization (REL-01) is recorded.
 2. The release integrity report is complete; the reviewer has checked it.
-3. Staging: deploy the digest, run the migration job with the preflight, run section 7's checks and the staging regression of the release (UAT_PILOT section 2 where the change touches a workflow); record.
+3. Staging: deploy the digest, run the migration job with the preflight, run section 7's checks and the staging regression of the release (UAT_PILOT section 2 where the change touches a workflow); record. On a shared server the deployment keeps the ingress of ENVIRONMENTS section 9.1: OPERATIONS_RUNBOOK RB-14 part F's check passes after the deployment and before section 7's checks or any tester (D-146).
 4. For a release with a migration: a production drill passed within 35 days (REL-04).
 
 **In the window (production)**
@@ -91,7 +91,7 @@ The **release integrity report** (template `docs/10-release/templates/RELEASE_IN
 6. Pause the backup container's schedule; run `backup:run --reason=PRE_RELEASE`; the run must succeed. A first installation has no table for it yet: RB-23 step 7.
 7. If the release has migrations: switch on maintenance mode (`php artisan down`), with a bypass only for the operator: a request for the path that the application's `APP_MAINTENANCE_BYPASS_SECRET` holds gives that browser the way past the maintenance page, and nothing more (ENVIRONMENTS section 11).
 8. Run the migration job, `bantukasir-migration-job` in a one-off container of the release image (its usage is at the top of `docker/app/migration-job.sh`): preflight (REL-23), then the migrations, then the verification queries of REL-20.
-9. Deploy the new digest to the application and backup resources, with `APP_RELEASE_IMAGE_DIGEST` set to it: an image cannot hold its own digest, and the manifest of a backup names it (BACKUP_RECOVERY section 5). If step 7 switched on maintenance mode, the application resource also gets `APP_START_IN_MAINTENANCE=1`: the mode is a file of the old container, and the new container, without this setting, would serve the shop at once. With it, the container switches the mode on before it serves.
+9. Deploy the new digest to the application and backup resources, with `APP_RELEASE_IMAGE_DIGEST` set to it: an image cannot hold its own digest, and the manifest of a backup names it (BACKUP_RECOVERY section 5). If step 7 switched on maintenance mode, the application resource also gets `APP_START_IN_MAINTENANCE=1`: the mode is a file of the old container, and the new container, without this setting, would serve the shop at once. With it, the container switches the mode on before it serves. On a shared server, RB-14 part G step 4's check of the ingress passes before step 10 (D-146).
 10. Run the checks of section 7; switch off maintenance mode (`php artisan up`, in the new container), and remove `APP_START_IN_MAINTENANCE` from the resource. Until its next start the setting does nothing more; a restart before it is removed only switches the mode on again.
 11. Resume the backup schedule and run a backup at once.
 12. Report the result to the Owner and for the release record (section 9).
@@ -121,7 +121,7 @@ Read-only checks (REL-07), by the operator, and by the Owner or a staff member w
 
 1. A failure found before the shop resumes: if the release record states that the previous image works with the new schema (additive and expand migrations), deploy the previous digest; otherwise prepare a forward fix as a new release. A migration that failed part-way on PostgreSQL rolled back in its own transaction; the database stays at the previous migration and the previous digest is deployed. Either digest keeps `APP_START_IN_MAINTENANCE=1` until RB-20 step 10, so that the shop does not resume before the checks.
 2. A failure that damaged data is an S1 incident (OPERATIONS_RUNBOOK RB-03): repair by RB-04, or restore by BACKUP_RECOVERY RB-01 with the Owner's authorization — never by restoring over live data.
-3. Record the rollback in the release record.
+3. Record the rollback in the release record. On a shared server, the digest deployed by a rollback passes OPERATIONS_RUNBOOK RB-14's check after a deployment (part F for staging, part G step 4 for production) before the shop or a tester uses it (D-146).
 
 ## 9. The release record
 
@@ -131,7 +131,7 @@ Written into `docs/10-release/records/` from the operator's report, one file per
 
 For each new shop, before its pilot. Steps 1 to 5 are also the server rebuild of BACKUP_RECOVERY RB-01. The gates of D-142 order them: steps 1 to 3 and 5 for staging are gate TARGET-STAGING; step 4's store is G4-STORE; step 6 runs under STAGING-DEPLOY, and with it TASK-045 and TASK-048 complete gate TARGET; steps 2, 3 and 5 for production are TARGET-PRODUCTION, and step 4's production key pair and sealed copy are G4-SEALED, all before step 7. Step 7 runs under PRODUCTION-DEPLOY, after RELEASE-AUTH and the release image's own staging verification (TASK-050 scope items 1 and 2).
 
-1. Gate TARGET: the server, Cloudflare, the firewall and the certificate (ENVIRONMENTS sections 5 to 9 and 17).
+1. Gate TARGET: the server, Cloudflare, the firewall and the certificate (ENVIRONMENTS sections 5 to 9 and 17); on a shared server, the ingress of ENVIRONMENTS section 9.1 by OPERATIONS_RUNBOOK RB-14, staging's in phase A and production's in phase C (D-146).
 2. Coolify: the project, the environments `staging` and `production`, and their resources (ENVIRONMENTS section 6). Record the time each step takes: it is part of the recovery-time estimate (BACKUP_RECOVERY section 12).
 3. The databases, roles and markers of both environments (ENVIRONMENTS ENV-30).
 4. The backup store, its buckets and keys, and both key pairs generated on the operator's machine; the production sealed copy tested and handed to the Owner (BACKUP_RECOVERY BKP-20).

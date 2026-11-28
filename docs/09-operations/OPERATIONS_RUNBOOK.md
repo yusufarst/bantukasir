@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-6 under D-088, 18 October 2026 (Asia/Jakarta); corrected under D-089, 18 October 2026: OPR-04, because no restore drill runs on the VPS (finding B-1 of the RF-6 review); amended by TASK-002, 19 October 2026: section 5, the backup store's usage as a fifth item of the system status, by the Owner's answer (COPY_DECK section 22) |
+| Status | CURRENT — written in RF-6 under D-088, 18 October 2026 (Asia/Jakarta); corrected under D-089, 18 October 2026: OPR-04, because no restore drill runs on the VPS (finding B-1 of the RF-6 review); amended by TASK-002, 19 October 2026: section 5, the backup store's usage as a fifth item of the system status, by the Owner's answer (COPY_DECK section 22); amended under D-146, 29 November 2026: RB-13's Cloudflare ranges, the new RB-14, and section 9 |
 | Phase | P9 — operator procedures, scheduled commands, the evidence of the system status, monitoring, incident response and maintenance |
 | Replaces | The maintenance, reconciliation, monitoring and incident paragraphs of `docs/09-operations/legacy/09-DEPLOYMENT-OPS.md` and `docs/09-operations/legacy/P9-OPERATIONS.md` (LEGACY — SUPERSEDED, [LEGACY_INDEX](../00-governance/LEGACY_INDEX.md) section 15) |
-| Decisions | D-034, D-048, D-049, D-063, D-068, D-072, D-073, D-087, D-088, D-089; [ADR-010](../adr/ADR-010-independent-backup-and-recovery-key-custody.md), [ADR-011](../adr/ADR-011-release-pipeline-environments-and-production-operation.md) |
+| Decisions | D-034, D-048, D-049, D-063, D-068, D-072, D-073, D-087, D-088, D-089, D-146; [ADR-010](../adr/ADR-010-independent-backup-and-recovery-key-custody.md), [ADR-011](../adr/ADR-011-release-pipeline-environments-and-production-operation.md) |
 | Related | [ENVIRONMENTS](ENVIRONMENTS.md), [BACKUP_RECOVERY](BACKUP_RECOVERY.md), [SECURITY_MODEL](../05-security/SECURITY_MODEL.md) section 14, [ROUTE_CONTRACTS](../03-workflows/ROUTE_CONTRACTS.md) section 7, [PRODUCTION_DATA_SAFETY](../00-governance/PRODUCTION_DATA_SAFETY.md) |
 
 How the operator runs and watches an installation, and what is done when something goes wrong. Rules are numbered `OPR-nn`; runbooks `RB-nn` share their numbering with BACKUP_RECOVERY and RELEASE_PROCESS; identifiers are permanent. Every operation here is the operator's, a person with technical access to the server; no AI agent performs any of them (D-088, question 20). The runbooks name no real address, account or credential (SECURITY_MODEL SEC-SECRET-05).
@@ -183,7 +183,103 @@ A backup that keeps failing for more than a day is reported to the Owner.
 | PostgreSQL major version | Treated like a migration: rehearsed on a drill target with the latest production backup, applied in an authorized window with a write stop, by dump and restore into the new version (RELEASE_PROCESS) |
 | Collation library | After an operating-system or library update that changes how PostgreSQL compares text, the text indexes that depend on it — the case-insensitive unique indexes and the trigram index — are rebuilt with the migration role outside opening hours (SCHEMA SCH-14); a rebuild that finds a duplicate is an S1 incident |
 | Dependencies | CI checks advisories on every build; the operator and the planning agent review them monthly and before every release (THR-14); a fix is an ordinary release |
-| Cloudflare ranges | Re-read at every release and quarterly (ENVIRONMENTS ENV-21) |
+| Cloudflare ranges | Re-read at every release and quarterly, for the firewall and the allow-list of the ingress (ENVIRONMENTS ENV-21, ENV-23); a change of the allow-list is followed by RB-14 part E |
+
+### RB-14 — The BantuKasir ingress on a shared proxy (D-146)
+
+ENVIRONMENTS ENV-23, ENV-24 and section 9.1. The operator runs it; no agent reaches the server, Cloudflare or a credential (ENV-03). The gate credential and the origin-pull key are made and handled where no AI agent session watches the terminal or the screen. Only the sanitized results go to the Owner: status codes, yes or no, dates. Hostnames, the server's address, the hash, the key and the service's name stay on the server and in the operator's private record.
+
+Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>` the server's address, `<DYNAMIC>` the folder of the proxy's dynamic files (the one that holds `bantukasir-tls.yaml`), and `<PROXY_CERT_DIR>` the certificate folder as that file names it inside the proxy.
+
+**A. Before, read only (once)**
+
+1. The proxy is Traefik v3: `docker inspect --format '{{.Config.Image}}' coolify-proxy`. Another major version is a stop for the Owner: the templates are written for v3.
+2. The entry points are `http` and `https`, as Coolify's catchall router names them. Record, from the proxy's static configuration (`docker inspect --format '{{json .Args}}' coolify-proxy` and its configuration file), each entry point's `forwardedHeaders` and any redirection set on an entry point. Section 10's client address needs the forwarded headers trusted from Cloudflare's ranges only. If that is not already so, it is a stop for the Owner: the static configuration is shared and is not changed here.
+3. No file yet uses the ingress's names: `grep -rlwE 'bantukasir-(aop|cf-allowlist|https-redirect|noindex|no-store|staging-(auth|gate|health|up|main|closed|http)|production-(main|closed|http))' <DYNAMIC>` prints nothing.
+4. The baseline: `curl -sS -o /dev/null -w '%{http_code}\n' https://<host>/` for `<STAGING>`, `<PRODUCTION>` and one hostname of the other service. Record the three codes.
+5. In the Cloudflare account's dashboard: SSL/TLS, Origin Server, Authenticated Origin Pulls, the per-hostname kind, offers "Upload certificate" with no charge. If it does not, stop for the Owner: the other way is Cloudflare's API with a token, which is a new access key that needs his approval. Nothing at the zone level or the global level is changed, now or later.
+
+**B. The materials, on the operator's machine**
+
+1. The gate credential: a random password of at least 24 characters in the password manager; its hash by `htpasswd -nB -C 12 <user>`, which asks for the password and keeps it out of the shell's history.
+2. The origin-pull certificate: `openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=bantukasir-origin-pull" -keyout aop.key -out aop.pem`. Record its expiry date (ENVIRONMENTS section 16).
+3. Cloudflare's ranges, from `https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`, as one JSON list of strings (ENV-21).
+4. Copies of the three templates of `scripts/operations/ingress/`, filled:
+   - common: `<PROXY_CERT_DIR>`, and the ranges in place of the whole list `["<CLOUDFLARE_PUBLISHED_RANGES>"]`, brackets included, so that `sourceRange` is one flat list of strings;
+   - staging: `<STAGING_HOSTNAME>`, `<STAGING_GATE_USER>:<STAGING_GATE_BCRYPT_HASH>`, and `<COOLIFY_STAGING_HTTPS_SERVICE>`: the name of staging's HTTPS service in the application's labels in Coolify, or `bantukasir-staging-pending` while the application has no labels yet;
+   - production, only in part G.
+5. Each filled copy passes three checks. A file that the proxy cannot read stops its whole file provider at the proxy's next restart, the other service's files and `bantukasir-tls.yaml` included, so no file is moved in without them:
+   - `python3 -m json.tool <file> > /dev/null` succeeds;
+   - `grep -c '<' <file>` prints `0`: no placeholder is left;
+   - every list is a non-empty list of strings, as in the template. This prints `structure ok`:
+
+     ```bash
+     python3 -c 'import json, sys; f = lambda v: all(f(x) for x in v.values()) if isinstance(v, dict) else ((bool(v) and all(isinstance(x, str) for x in v)) if isinstance(v, list) else True); print("structure ok") if f(json.load(open(sys.argv[1]))) else sys.exit("a list that is not a flat list of strings")' <file>
+     ```
+
+**C. Cloudflare first**
+
+1. In the dashboard (A.5), upload `aop.pem` and `aop.key` as a per-hostname certificate and enable it for `<STAGING>` alone. Cloudflare now offers the certificate; the proxy does not ask for it yet, so nothing changes.
+2. Once the upload shows as active: delete `aop.key`. On a solid-state or journaling drive a deletion is not a secure erasure; the key can be replaced at any time (ENVIRONMENTS section 16). `aop.pem` is public.
+3. Repeat A.4: the three codes are unchanged.
+
+**D. Install**
+
+1. Put `aop.pem`, named `bantukasir-aop-ca.pem`, in the host folder that the proxy sees as `<PROXY_CERT_DIR>`, beside the origin certificate.
+2. Put the two filled files in `/root/bantukasir-ingress/`, a folder of mode `700` on the same filesystem as `<DYNAMIC>`, each file owner root and mode `600`. Keep a copy of each there.
+3. Install the common file first, then the staging file. For each file `<f>`: `install -m 600 -o root -g root /root/bantukasir-ingress/<f> <DYNAMIC>/<f>.tmp`, then `mv <DYNAMIC>/<f>.tmp <DYNAMIC>/<f>`. The proxy reads only names ending `.yaml`, `.yml` or `.toml`, so it sees each file whole. The common file alone defines no router and changes no answer. The proxy reloads them; nothing restarts.
+
+**E. The check, at phase A and after every change of the ingress**
+
+Through Cloudflare, from the operator's machine:
+
+1. `curl -sS -o /dev/null -D - https://<STAGING>/` answers `401`, with `www-authenticate: Basic` and `x-robots-tag: noindex`.
+2. `curl -sS -o /dev/null -D - -u <user> https://<STAGING>/`, with the password typed when asked: before the first deployment, `418` from `noop@internal`, no application, with `x-robots-tag: noindex`; after it, the application's own answer, with `x-robots-tag: noindex`.
+3. `/up`: before the first deployment, `401` (its router has no application yet, and the fallback answers). After it: `GET` and `HEAD` (`curl -I`) answer `200`, with `x-robots-tag: noindex` and `cache-control: no-store`; `curl -X POST`, `/up/` and `/UP` answer `401`.
+
+Direct to the server, from the same machine, which is not Cloudflare:
+
+4. The proxy asks for BantuKasir's client certificate: `openssl s_client -connect <ORIGIN>:443 -servername <STAGING> < /dev/null 2>&1 | grep -A2 'Acceptable client certificate CA names'` names `CN = bantukasir-origin-pull`.
+5. And refuses without it: `curl -skS -o /dev/null -w '%{http_code}\n' --resolve <STAGING>:443:<ORIGIN> https://<STAGING>/` prints `000`, with curl's error for a refused handshake or a required certificate. An HTTP code means the client certificate is not enforced.
+6. A mismatched name: `curl -skS -o /dev/null -w '%{http_code}\n' -H 'Host: <STAGING>' https://<ORIGIN>/` answers `421`. A `403` means the hostname's TLS option fell back to the default, which E.4 then shows too.
+7. Port 80: `curl -sS -o /dev/null -w '%{http_code}\n' --resolve <STAGING>:80:<ORIGIN> http://<STAGING>/` answers `403`, or, only where A.2 recorded a redirection on the entry point, a redirect to `https://<STAGING>/` with no body of BantuKasir.
+
+On the server:
+
+8. A.4's codes are unchanged for `<PRODUCTION>` and the other service.
+9. `docker logs --since 10m coolify-proxy 2>&1 | grep -iE 'error|bantukasir'` shows nothing beyond, while staging has no application, that the service of `bantukasir-staging-main` and `bantukasir-staging-up` does not exist.
+10. Once a BantuKasir application exists: `docker inspect --format '{{json .Config.Labels}}' <container>` shows, on every `traefik.http.routers.*` key of its hostname, the middlewares of F.1 with `@file`, `tls.options=bantukasir-aop@file` on each HTTPS router, and no `certresolver`.
+
+Report the results of 1 to 8 (codes, and for E.4 whether the CA name was shown), "log clean, yes or no" and, after a deployment, "labels as F.1, yes or no". Any other result is part H, then a stop for the Owner.
+
+**F. At every deployment and rollback of staging** (RELEASE_PROCESS RB-20 step 3, RB-22)
+
+1. Before the first deployment, in Coolify's settings of the staging application:
+   - "Readonly labels" off, so that Coolify keeps the labels below and does not generate them again at a deployment;
+   - exactly one domain, `<STAGING>`; no published port; no preview deployments;
+   - its HTTPS router: `middlewares=bantukasir-staging-gate@file`, `tls.options=bantukasir-aop@file`, and no `tls.certresolver`;
+   - its HTTP router: `middlewares=bantukasir-cf-allowlist@file,bantukasir-https-redirect@file`.
+
+   Put the HTTPS service's name from those labels into the staging file for `bantukasir-staging-main` and `bantukasir-staging-up`, by B.5 and D.3.
+2. After each deployment or rollback: E.1 to E.10, with the application's answers.
+3. A check that fails while the application runs: stop the staging application in Coolify, which leaves the fallback answering with the gate; report to the Owner. Never remove the labels' references to reach the application without the gate.
+4. A change of the application's domain, or Coolify's "reset to defaults" of its labels, makes Coolify write its labels again: repeat F.1 and E.10 before anyone uses staging.
+
+**G. Production, in phase C and at PRODUCTION-DEPLOY**
+
+1. Enable the same per-hostname certificate for `<PRODUCTION>` in the dashboard (C.1, C.3); the key is not needed again.
+2. Fill the production template with `<PRODUCTION_HOSTNAME>` and `<COOLIFY_PRODUCTION_HTTPS_SERVICE>`, or `bantukasir-production-pending`; B.5; install it as in D.3.
+3. Check as E, on `<PRODUCTION>`: through Cloudflare before the installation, `418` with no gate; E.4 to E.9.
+4. At PRODUCTION-DEPLOY, in Coolify's settings of the production application, as F.1 without the gate: "Readonly labels" off; one domain; no published port; no preview deployments; its HTTPS router `middlewares=bantukasir-cf-allowlist@file`, `tls.options=bantukasir-aop@file`, no `tls.certresolver`; its HTTP router as in F.1; the service's name into the production file. After the deployment: the shop's own answer through Cloudflare, and E.4 to E.10.
+
+**H. Rollback of the ingress, per environment**
+
+1. Rolled-back files go to a new folder, `/root/bantukasir-ingress/rolled-back-<date>/`, mode `700`, so the kept copies are not overwritten.
+2. Staging, before its application is deployed: move `<DYNAMIC>/bantukasir-ingress-staging.yaml` there. Staging's hostname returns to Coolify's catchall. Then disable the per-hostname certificate for `<STAGING>` in the dashboard, and repeat A.4.
+3. Staging with its application deployed: only after E.10 has passed, the same move closes the hostname, because Coolify's routers of staging name the file's middlewares and are then not served. Without E.10's proof, stop the staging application in Coolify first. Put a corrected file back by B.5 and D.3, or leave it closed and report to the Owner.
+4. Production the same way with its own file. The common file goes only when neither environment's file stays, because both use it.
+5. Triggers: any change of A.4's codes for the other service or production, an error in E.9, E.1 not `401`, E.4 to E.7 not as written, or E.10 not as F.1.
+6. Never change `bantukasir-tls.yaml`, Coolify's own files, the other service's configuration, the zone, the shared firewall or the proxy's static configuration.
 
 ## 8. Owner recovery facts set at installation
 
@@ -199,8 +295,8 @@ At OP-01 the operator records privately, for RB-10: the Owner's telephone number
 | Daily | Reconciliation (SC-01) | — |
 | Weekly | Remote re-verification of the latest weekly copy | — |
 | Monthly | — | Restore drill RB-02 and its record; review of advisories; look at the system status and the store's usage |
-| Quarterly | — | Cloudflare ranges (ENV-21) |
-| Yearly | — | Database passwords rotated (ENVIRONMENTS section 16); free-tier record checked (ENVIRONMENTS section 15); sealed-copy check (BKP-21); full recovery estimate (BACKUP_RECOVERY section 12); certificate expiry checked |
+| Quarterly | — | Cloudflare ranges, for the firewall and the ingress's allow-list (ENV-21, RB-14) |
+| Yearly | — | Database passwords rotated (ENVIRONMENTS section 16); free-tier record checked (ENVIRONMENTS section 15); sealed-copy check (BKP-21); full recovery estimate (BACKUP_RECOVERY section 12); certificate expiry checked, the origin-pull certificate's too (ENVIRONMENTS section 16) |
 
 These routine operations are the standing instruction of OPR-01 once the Owner has approved this runbook at gate RELEASE.
 
