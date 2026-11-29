@@ -21,8 +21,10 @@ use Tests\Harness\Http\Browsers;
  * THROTTLED with Retry-After and a security log entry. The address is the
  * request's as only the trusted proxy hops give it: a forged X-Forwarded-For
  * or CF-Connecting-IP from an untrusted hop changes neither the bucket nor the
- * security log's address. The buckets of sign-in, links and confirmation are
- * TASK-006's (SignInTest, OneTimeLinkTest, RecentAuthenticationTest).
+ * security log's address. CF-Connecting-IP is the address only behind the
+ * trusted proxy and a trusted Cloudflare edge (D-147). The buckets of
+ * sign-in, links and confirmation are TASK-006's (SignInTest,
+ * OneTimeLinkTest, RecentAuthenticationTest).
  */
 final class RateLimitsTest extends DatabaseTestCase
 {
@@ -190,6 +192,72 @@ final class RateLimitsTest extends DatabaseTestCase
 
         // Another client behind the same proxy has a bucket of its own.
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])->withHeaders(['X-Forwarded-For' => '192.0.2.51'])->get('/up')->assertOk();
+    }
+
+    public function test_the_visitor_of_a_cloudflare_edge_behind_the_trusted_proxy_is_the_address(): void
+    {
+        // The proxy hop and a range that stands for Cloudflare's (D-147).
+        config(['security.trusted_proxies' => ['198.51.100.1', '198.51.100.128/25']]);
+        $this->flushLimits();
+
+        // The shared proxy appends the edge it saw; CF-Connecting-IP is the
+        // visitor, and what the client wrote before the edge is dropped.
+        for ($request = 1; $request <= 120; $request++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+                ->withHeaders(['X-Forwarded-For' => '192.0.2.'.$request.', 198.51.100.200', 'CF-Connecting-IP' => '192.0.2.60'])
+                ->get('/up')->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+            ->withHeaders(['X-Forwarded-For' => '198.51.100.201', 'CF-Connecting-IP' => '192.0.2.60'])
+            ->get('/up')->assertStatus(429);
+        $this->assertSame('192.0.2.60', $this->lastThrottled()['client_address']);
+
+        // Another visitor through another edge has a bucket of its own.
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+            ->withHeaders(['X-Forwarded-For' => '198.51.100.200', 'CF-Connecting-IP' => '192.0.2.61'])
+            ->get('/up')->assertOk();
+
+        // An edge that is not trusted, a peer that is not trusted, or a header
+        // that holds no address: CF-Connecting-IP is not read.
+        $this->flushLimits();
+
+        for ($request = 1; $request <= 120; $request++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+                ->withHeaders(['X-Forwarded-For' => '192.0.2.70', 'CF-Connecting-IP' => '192.0.2.'.$request])
+                ->get('/up')->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+            ->withHeaders(['X-Forwarded-For' => '192.0.2.70', 'CF-Connecting-IP' => '192.0.2.250'])
+            ->get('/up')->assertStatus(429);
+        $this->assertSame('192.0.2.70', $this->lastThrottled()['client_address']);
+
+        $this->flushLimits();
+
+        for ($request = 1; $request <= 120; $request++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.30'])
+                ->withHeaders(['X-Forwarded-For' => '198.51.100.200', 'CF-Connecting-IP' => '192.0.2.'.$request])
+                ->get('/up')->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.30'])
+            ->withHeaders(['X-Forwarded-For' => '198.51.100.200', 'CF-Connecting-IP' => '192.0.2.251'])
+            ->get('/up')->assertStatus(429);
+        $this->assertSame('203.0.113.30', $this->lastThrottled()['client_address']);
+
+        $this->flushLimits();
+
+        for ($request = 1; $request <= 120; $request++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+                ->withHeaders(['X-Forwarded-For' => '198.51.100.200', 'CF-Connecting-IP' => 'not-an-address-'.$request])
+                ->get('/up')->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])
+            ->withHeaders(['X-Forwarded-For' => '198.51.100.200', 'CF-Connecting-IP' => 'not-an-address'])
+            ->get('/up')->assertStatus(429);
+        $this->assertSame('198.51.100.200', $this->lastThrottled()['client_address']);
     }
 
     public function test_no_wildcard_proxy_is_ever_trusted(): void

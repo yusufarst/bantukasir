@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-6 under D-088, 18 October 2026 (Asia/Jakarta); corrected under D-089, 18 October 2026: the wording of UAT-23, because a drill never runs on the VPS (finding B-1 of the RF-6 review) |
+| Status | CURRENT — written in RF-6 under D-088, 18 October 2026 (Asia/Jakarta); corrected under D-089, 18 October 2026: the wording of UAT-23, because a drill never runs on the VPS (finding B-1 of the RF-6 review); amended under D-148, 29 November 2026: the pilot's length in section 3 and PIL-03; amended under D-149, 29 November 2026: PIL-03's re-verification at its earliest valid point |
 | Phase | P10 — user acceptance testing, the pilot and its acceptance, the shop's operating guidance and training |
 | Replaces | The UAT and pilot section of `docs/10-release/legacy/P10-RELEASE-UAT.md` (LEGACY — SUPERSEDED, [LEGACY_INDEX](../00-governance/LEGACY_INDEX.md) section 15) |
-| Decisions | D-032, D-035, D-040, D-045, D-046, D-056, D-068, D-071, D-087, D-088, D-089 |
+| Decisions | D-032, D-035, D-040, D-045, D-046, D-056, D-068, D-071, D-087, D-088, D-089, D-148, D-149 |
 | Related | [RELEASE_PROCESS](RELEASE_PROCESS.md), [USER_TASKS](../07-ux-design/USER_TASKS.md), [CRITICAL_FLOWS](../03-workflows/CRITICAL_FLOWS.md), [ACCEPTANCE_SUITES](../08-testing/ACCEPTANCE_SUITES.md), [DEVICE_VERIFICATION](../08-testing/DEVICE_VERIFICATION.md), [GLOSSARY](../02-domain/GLOSSARY.md), [COPY_DECK](../07-ux-design/COPY_DECK.md) |
 
 How the shop's own people accept BantuKasir before it is used for real, how the first period of real use is run and accepted, and what the shop is told. Rules are numbered `UPR-nn`, UAT scripts `UAT-nn`, pilot criteria `PIL-nn` and guidance items `UG-nn`; identifiers are permanent. The guidance of section 5 is the shop's text, in Indonesian, with the terms of GLOSSARY and the labels of COPY_DECK.
@@ -53,15 +53,21 @@ Each script names the user tasks it covers (USER_TASKS), so every task of V1 is 
 
 ## 3. The pilot
 
-- **Length.** At least 7 consecutive trading days in production after the cutover; the Owner may extend it.
-- **Each day.** The operator reads the system status and the heartbeat; the Owner reads Beranda and Rekap harian, reviews every closed session and adds a review note to every variance.
+- **Length.** No minimum length and no waiting period (D-148): the pilot is accepted as soon as its criteria below hold on objective evidence, and the Owner may extend it. The earliest acceptance follows four things:
+  - the first trading day, with every session of it closed with its report;
+  - the daily reconciliation that runs after it (SC-01), clean;
+  - the populated production drill of PIL-04, which takes a scheduled backup made after that day's sessions are closed;
+  - production's remote re-verification passed (PIL-03), at its earliest valid point (D-149): both production drills, which download the backup from the store and compare its SHA-256 with the upload's, and the aged copy of BACKUP_RECOVERY section 7 in the populated drill's session, or, where that copy is past its retention, production's first Sunday re-verification passed. Production's first Sunday re-verification of the weekly tier, 7 to 14 days after the installation, then runs every week. The acceptance waits for that first Sunday run only while the Owner's answer to OPEN_ITEMS question 41 is not A. Answer A accepts residual risk R-BKP-02.
+
+  A criterion about a period covers every day from the cutover to the acceptance.
+- **Each day.** The operator reads the system status and the heartbeat, and compares the proxy's start time (`docker inspect --format '{{.State.StartedAt}}' coolify-proxy`) with the last RB-14 step E.11: a newer start is followed by E.11. The Owner reads Beranda and Rekap harian, reviews every closed session and adds a review note to every variance.
 - **Stop.** An S1 incident pauses the work it concerns; the Owner decides whether the pilot continues.
 
 | ID | The pilot is accepted when | Evidence |
 | --- | --- | --- |
 | PIL-01 | Every session of the pilot was opened and closed with its report, and every non-zero variance has an Owner review note | Session list and notes |
 | PIL-02 | The daily reconciliation was clean every day, or every incident was handled by RB-04 and closed | `reconciliation_runs`; incident record |
-| PIL-03 | No backup run was missed, every Sunday re-verification passed, and the system status is current | `backup_runs`; Status sistem |
+| PIL-03 | No backup run was missed; the remote re-verification before the acceptance passed: both production drills and the aged copy (D-149), or, where that copy is past its retention, production's first Sunday re-verification; every Sunday re-verification that has run passed; and the system status is current, with no item "Belum Terverifikasi". The one exception applies only with the Owner's answer A to OPEN_ITEMS question 41: before production's first Sunday re-verification, the backup item may show "Belum Terverifikasi" for that reason alone, with the heartbeat's backup check showing a success within 7 hours. Without answer A, production's first Sunday re-verification must have passed | `backup_runs`; `restore_drills`; the operator's record of the aged copy; Status sistem; the heartbeat |
 | PIL-04 | A production restore drill with the pilot's real data passed and is recorded (RB-02) | `restore_drills` |
 | PIL-05 | A count of at least 20 products, or all products if fewer, at the end of the pilot matches the system, or each difference is explained and adjusted by count | Count sheet; adjustments |
 | PIL-06 | Rekap harian and Laporan keuangan agree with the session reports and with the shop's own record of the days | The Owner's check |

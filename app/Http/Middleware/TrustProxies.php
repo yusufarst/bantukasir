@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use Closure;
 use Illuminate\Http\Middleware\TrustProxies as FrameworkTrustProxies;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Only the proxy hops in front of the application are trusted for forwarded
@@ -15,7 +17,15 @@ use Illuminate\Http\Request;
  * and Cloudflare's published ranges, which the operator sets at gate TARGET;
  * none by default, and never every address. Of the forwarded headers, only
  * X-Forwarded-For, -Proto and -Port are read: the host is never taken from a
- * header (TrustHosts), and CF-Connecting-IP is never read at all.
+ * header (TrustHosts).
+ *
+ * CF-Connecting-IP is read in one case only (D-147). The shared proxy trusts
+ * no forwarded header, so the last address of X-Forwarded-For is the peer that
+ * the proxy itself saw. When the request comes from a trusted hop and that
+ * peer is a trusted hop too, a Cloudflare edge, CF-Connecting-IP is the
+ * visitor that Cloudflare saw. The chain then becomes that visitor and that
+ * edge, and whatever a client wrote before them is dropped. From any other
+ * peer, the header is never used.
  */
 final class TrustProxies extends FrameworkTrustProxies
 {
@@ -23,6 +33,47 @@ final class TrustProxies extends FrameworkTrustProxies
      * @var int
      */
     protected $headers = Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO;
+
+    /**
+     * @return mixed
+     */
+    public function handle(Request $request, Closure $next)
+    {
+        self::restoreCloudflareVisitor($request);
+
+        return parent::handle($request, $next);
+    }
+
+    /**
+     * Replaces X-Forwarded-For by "visitor, edge" when the request's own peer
+     * and the last forwarded address are both trusted hops and CF-Connecting-IP
+     * holds one valid address (D-147; ENVIRONMENTS section 10). Otherwise the
+     * request is left as it came.
+     */
+    public static function restoreCloudflareVisitor(Request $request): void
+    {
+        $visitor = $request->headers->get('CF-Connecting-IP');
+        $forwarded = $request->headers->get('X-Forwarded-For');
+        $peer = $request->server->get('REMOTE_ADDR');
+        $proxies = self::proxyAddresses();
+
+        if (! is_string($visitor) || ! is_string($forwarded) || ! is_string($peer) || $proxies === []) {
+            return;
+        }
+
+        $hops = explode(',', $forwarded);
+        $edge = trim($hops[array_key_last($hops)]);
+        $visitor = trim($visitor);
+
+        if ($edge === '' || $edge === $peer
+            || filter_var($visitor, FILTER_VALIDATE_IP) === false
+            || ! IpUtils::checkIp($peer, $proxies)
+            || ! IpUtils::checkIp($edge, $proxies)) {
+            return;
+        }
+
+        $request->headers->set('X-Forwarded-For', $visitor.', '.$edge);
+    }
 
     protected function setTrustedProxyIpAddresses(Request $request)
     {
