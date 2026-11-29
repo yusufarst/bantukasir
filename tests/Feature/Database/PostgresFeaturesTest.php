@@ -8,8 +8,9 @@ use Illuminate\Database\QueryException;
 use Tests\Harness\DatabaseTestCase;
 
 /**
- * Every PostgreSQL feature that SCHEMA relies on, proven on the pinned version
- * 18.6 (AC-004-03; SCHEMA SCH-52, sections 3.6, 3.7, 6, 10 and 11), each on
+ * Every PostgreSQL feature that SCHEMA relies on, proven on the pinned version,
+ * 18.6 by TASK-004 and 18.7 since D-150 (AC-004-03; SCHEMA SCH-52, sections
+ * 3.6, 3.7, 6, 10 and 11), each on
  * test-only tables that the migration role creates and the runtime role
  * writes, as the schema's own tables will be. A difference here stops the
  * Task (contract section 10).
@@ -18,7 +19,7 @@ final class PostgresFeaturesTest extends DatabaseTestCase
 {
     public function test_the_server_is_the_pinned_version(): void
     {
-        $this->assertSame('180006', $this->runtime()->scalar('show server_version_num'));
+        $this->assertSame('180007', $this->runtime()->scalar('show server_version_num'));
     }
 
     public function test_a_partial_unique_index_holds_one_open_row_per_key(): void

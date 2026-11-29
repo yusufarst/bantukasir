@@ -92,7 +92,7 @@ services:
             start_period: 600s
 
     db:
-        image: postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         environment:
             POSTGRES_DB: bantukasir
             POSTGRES_HOST_AUTH_METHOD: trust
@@ -107,7 +107,7 @@ services:
     db-setup:
         # The setup of the local databases (TASK-004), with psql of the same
         # pinned image; it runs once per start and exits.
-        image: postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         entrypoint: ["sh", "/setup/local.sh"]
         environment:
             PGHOST: db
@@ -148,7 +148,7 @@ services:
     # alone holds the recovery key and decrypts, is a container of its own, never the application's.
     # Every password and key is made at run time by the rehearsal and destroyed with these services.
     drill-db:
-        image: postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         profiles: ["rehearsal"]
         environment:
             POSTGRES_DB: postgres
@@ -163,7 +163,7 @@ services:
 
     drill-db-setup:
         # RB-02 step 2: the roles and the marker drill of the target, by the setup script of ENV-30.
-        image: postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         profiles: ["rehearsal"]
         entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-f", "/setup/setup.sql"]
         environment:

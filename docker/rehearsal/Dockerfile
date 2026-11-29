@@ -10,7 +10,7 @@ FROM golang:1.27.3-trixie@sha256:c65ecfe613b539ac74c62a4c3b2c27e8f8a6076384c8f27
 ENV CGO_ENABLED=0
 RUN go install -trimpath filippo.io/age/cmd/age@v1.3.2 filippo.io/age/cmd/age-keygen@v1.3.2
 
-FROM postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+FROM postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
 # The gateway accepts the operator's key only, for one tunnel to the target's database and for the copy
 # of the files into the target's file volume (ENVIRONMENTS section 9; RB-01 steps 9 and 10). The account
