@@ -249,7 +249,7 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
    - E.1 to E.9;
    - "separation as far as it exists, yes or no".
 
-   Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141. The report of 29 November 2026 is recorded by D-153.
+   Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141. The report of 29 November 2026 is recorded by D-153, and the HOLD was revoked by D-154.
 
 **A. Before, read only (once)**
 
