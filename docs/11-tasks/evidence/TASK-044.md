@@ -49,10 +49,10 @@
 | Fast run 1: the targeted `AuditViewsTest` | Same | Same | Same | `FAIL`, F-2: 7 of 8 passed |
 | Fast run 2, the one targeted retest of F-1 and F-2: every check but the targeted `AuditViewsTest` | CI run 46297909233 on `e1a94144` | 30 Nov 2026 01:54 | 7 min 42 s | `PASS`: F-1 and F-2 cured |
 | Fast run 2: the targeted `AuditViewsTest` | Same | Same | Same | `FAIL`, F-3, a new cause behind F-2: 7 of 8 passed |
-| Fast run 3, the one targeted retest of F-3 | — | — | — | `NOT_RUN` |
+| Fast run 3, the one targeted retest of F-3: every check of the fast run, the targeted `AuditViewsTest` with the four codes of section 3 among them | CI run 46299175949 on `10f3493` | 30 Nov 2026 02:08 | 11 min 12 s | `PASS`: F-3 cured |
 | Locally, PHP | — | — | — | `NOT_RUN`: no PHP outside the containers on this machine (D-108) |
 | The whole contract and the image checks on the pull request's final head | — | — | — | `NOT_RUN`, until the pull request (CE-44) |
-| Only `docs/` and `tests/` changed against the candidate | Local, `git diff --stat 33a1b2e HEAD` | — | — | To be recorded on the checkpoint's head |
+| Only `docs/` and `tests/` changed against the candidate | Local, `git diff --stat 33a1b2e HEAD` on `10f3493` | 30 Nov 2026 02:20 | under 1 min | `PASS`: 8 files, 4 under `docs/`, 4 under `tests/` |
 
 ### 4.1 Findings of the fast runs
 
@@ -103,7 +103,7 @@ Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 
 | AUTH01, AUTH03, ACC01, LINK01, SIGNIN01 | L2 to L5 as ACCEPTANCE_SUITES section 3 sets | — | `PASS` (CI, candidate) |
 | AUTH02 | L4, L5 | `no-store` on authenticated answers through the proxy and the edge (section 9, S-3) | `PASS` (CI); staging `BLOCKED` |
 | SEC01 | L1, L4, L5 | The content security policy and the headers of SEC-HDR-02 and SEC-HDR-03 through the proxy, and the visitor's address (RB-14 E.11) (S-3, S-4) | `PASS` (CI); staging `BLOCKED` |
-| AUDIT01 | L2, L4, L5 | — | `PASS` (CI) for the cases on the candidate; the four codes of section 3 `NOT_RUN` |
+| AUDIT01 | L2, L4, L5 | — | `PASS` (CI) for the cases on the candidate; the four codes of section 3 `PASS` in fast run 3 |
 | SEARCH01 to SEARCH03, BARCODE01, IMPORT01, MEDIA01 | L1 to L5 | — | `PASS` (CI, candidate) |
 | INV01 to INV03, OPEN01, STOCK01, FIN01 to FIN03 | L1 to L5 | — | `PASS` (CI, candidate) |
 | POS01 to POS04, PAYEXT01, CMD01, RET01, RET02 | L1 to L5 | — | `PASS` (CI, candidate) |
@@ -161,7 +161,7 @@ The report: the tag, the digest, the release run's number, the Owner's decisions
 
 ## 12. The stop for the Owner and the operator
 
-The Task stops here, before its review, with its work committed on the branch (CE-70: a gate, an Owner decision and operator steps are needed; CE-71). Its open questions:
+The Task stops here, before its review, with its work committed on the branch and fast run 3 green on `10f3493` (three fast runs of ten) (CE-70: a gate, an Owner decision and operator steps are needed; CE-71). Its open questions:
 
 - **Q-1, the tag (REL-10).** Authorize `v1.0.0-rc.1` on `33a1b2e`, pushed by the Owner as operator, the publication guard having nothing new to scan: the commit is on `develop` already.
 - **Q-2, UX01's departures** C-01, C-02 and C-05, and UX02's C-03: accept them as known issues of this candidate, recorded in its release notes, or require fix Tasks by change control first (EXC-80, EXC-82), which would make the candidate `v1.0.0-rc.1` a later commit.
