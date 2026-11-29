@@ -217,6 +217,7 @@ final class ChangeBusinessProfileTest extends DatabaseTestCase
             'too many pixels' => [UploadedFile::fake()->createWithContent('logo.png', TestImages::pngClaiming(5000, 4000)), 'ux.validation.upload.too_many_pixels'],
             'too large' => [UploadedFile::fake()->createWithContent('logo.png', TestImages::png().str_repeat("\x00", 5 * 1024 * 1024)), 'ux.validation.upload.too_large'],
             'truncated' => [UploadedFile::fake()->createWithContent('logo.png', substr(TestImages::png(), 0, 40)), 'ux.validation.upload.unreadable'],
+            // A URL in place of the file is refused as unreadable: no logo is imported from a URL (THR-11, SEC01).
             'remote url' => ['https://contoh.test/logo.png', 'ux.validation.upload.unreadable'],
         ];
 
