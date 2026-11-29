@@ -6,7 +6,7 @@
 | Executor | `bk-executor-high`, Claude Opus 5.5 (`claude-opus-5-5`), effort High (EXECUTION_CONTEXT section 19) |
 | Instruction | Continuous execution, D-101 (CE-01); the tick's `RUN start TASK-044`, 30 November 2026 01:21 WIB, after the merge of pull request #71 (D-154) |
 | Branch and base | `task/TASK-044-integrated-verification` from `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033` |
-| State | In flight, stopped for the Owner and the operator before the review: section 12 |
+| State | In flight, stopped before the review: the Owner's answers recorded as D-155 (section 13), AC-044-02 not met under existing governance, the tag, STAGING-DEPLOY and the operator's steps still open |
 
 ## 1. The candidate (AC-044-04, scope item 1)
 
@@ -15,7 +15,7 @@
 | Commit | `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033`, the head of `develop` at this Task's start | `git rev-parse origin/develop` |
 | Its CI | Run 46291686624, workflow `ci`, push to `develop`, 30 November 2026 00:48 to 01:20 WIB: all eight jobs `PASS` — Command contract (31 min 16 s), PostgreSQL (1/4) to (4/4), Image checks, Migration rehearsal, Restore rehearsal | `gh run view 46291686624` |
 | Release notes | [`docs/10-release/release-notes/v1.0.0-rc.1.md`](../../10-release/release-notes/v1.0.0-rc.1.md): 44 Tasks closed, the `ops/` changes, 22 migrations all `additive` | This Task |
-| Tag | `v1.0.0-rc.1`, a candidate tag that `scripts/release/check-tag.sh` accepts on a commit of `develop` — `NOT_RUN`: pushed only with the Owner's authorization, after the publication guard (REL-10); no agent has a way to push a tag (CE-01, CE-30) | RELEASE_PROCESS section 3 |
+| Tag | `v1.0.0-rc.1`, a candidate tag that `scripts/release/check-tag.sh` accepts on a commit of `develop` — authorized on `33a1b2e` by the Owner, subject to REL-10 (D-155, Q-1); `NOT_RUN`: not pushed yet; the Owner pushes it himself as operator, after the publication guard; no agent has a way to push a tag (CE-01, CE-30) | RELEASE_PROCESS section 3 |
 | Image digest | None yet: the release workflow reports it when the tag is pushed — `BLOCKED` on the tag | `.github/workflows/release.yml` |
 
 ## 2. Readings and technical choices
@@ -82,11 +82,11 @@ Every item that an earlier Task's evidence left for TASK-044, with its severity 
 
 | ID | From | Item | Severity | Outcome |
 | --- | --- | --- | --- | --- |
-| C-01 | TASK-035 F-13 | UXI-182's hint for the Owner on UXP-303 while onboarding is ACTIVE (`catalog.product_create.zero_stock_help_onboarding`, approved in COPY_DECK) is not built: the page shows the general hint | S4; a departure from INTERACTION_INVENTORY (UX01) | Open: a fix Task of change control (EXC-80, EXC-82) or the Owner's acceptance as a known issue of this candidate (section 12) |
-| C-02 | TASK-035 F-17 | The shell mounts the page again when the width crosses 600 px, which empties a draft or an open dialog held in the page's memory | S4; no approved document requires a draft to survive it (UXA-02) | Open: the Owner accepts the behaviour, or a fix Task keeps the page mounted; TASK-046's DVT-13 measures it on the devices |
-| C-03 | TASK-034 R-10 | On UXP-203 a field kept only by its value unmounts when emptied, and the focus falls to the document (UXA-08) | S4; accessibility, the draft and its payload stay exact | Open: a fix Task, or the Owner's acceptance; UX02's manual part at TASK-046 |
+| C-01 | TASK-035 F-13 | UXI-182's hint for the Owner on UXP-303 while onboarding is ACTIVE (`catalog.product_create.zero_stock_help_onboarding`, approved in COPY_DECK) is not built: the page shows the general hint | S4; a departure from INTERACTION_INVENTORY (UX01) | Open: accepted provisionally as a known issue of the staging candidate, not for production (D-155, Q-2); its final disposition, a fix Task of change control (EXC-80, EXC-82) or a change control of the artifact by hash, is due before this Task is `DONE` (section 13) |
+| C-02 | TASK-035 F-17 | The shell mounts the page again when the width crosses 600 px, which empties a draft or an open dialog held in the page's memory | S4; no approved document requires a draft to survive it (UXA-02) | Open: accepted provisionally as a known issue of the staging candidate, not for production (D-155, Q-2); its final disposition, a fix Task that keeps the page mounted or a change control of the artifacts by hash, is due before this Task is `DONE` (section 13); TASK-046's DVT-13 measures it on the devices |
+| C-03 | TASK-034 R-10 | On UXP-203 a field kept only by its value unmounts when emptied, and the focus falls to the document (UXA-08) | S4; accessibility, the draft and its payload stay exact | Open: accepted provisionally as a known issue of the staging candidate, not for production (D-155, Q-2); its final disposition, a fix Task or a change control of ADAPTIVE_AND_ACCESSIBILITY by hash, is due before this Task is `DONE`, because UX02's final point is here too (AC-044-01, AC-044-02; section 13); UX02's manual part at TASK-046 |
 | C-04 | TASK-020 F-5 | Three texts of UXP-305 do not explain their state; COPY_DECK has no better text | S4; copy | For the next COPY_DECK change control (EXC-51) |
-| C-05 | TASK-037 F-2, OPEN_ITEMS T-48 | UXP-403 offers "Batalkan mutasi" of an OPENING while a restore hold waits, where UXI-228 says "not held"; RC-10 names no hold, and the data stay valid in both outcomes of the hold | S4 until the Owner decides; a departure from INTERACTION_INVENTORY (UX01) | Open: the Owner's decision of T-48 — whether RC-10 refuses then (D-074) — then the Task that changes UXP-403 |
+| C-05 | TASK-037 F-2, OPEN_ITEMS T-48 | UXP-403 offers "Batalkan mutasi" of an OPENING while a restore hold waits, where UXI-228 says "not held"; RC-10 names no hold, and the data stay valid in both outcomes of the hold | S4; a departure from INTERACTION_INVENTORY (UX01) | Open: the Owner retains RC-10, so no new refusal (D-155, Q-3; T-48's server question closed); accepted provisionally as a known issue of the staging candidate, not for production (Q-2); the UX reconciliation, UXP-403 hiding the control during a hold by a fix Task, or UXI-228's "and not held" removed by a change control by hash, is due before this Task is `DONE` (section 13) |
 | C-06 | TASK-036 F-7, review R-06 | A reconciliation mismatch inside the migration job is not proven; only its clean path is (`ReleaseMigrateTest`) | S4; staging's first migration has no data, so the job cannot meet a mismatch on it | For TASK-045 (DB01, the migration job at its final point) |
 | C-07 | TASK-035 review R-06 | `onboarding.spec.ts` runs once per database: a local re-run on the same database fails at once | S4; CI starts a new environment for every run | Recorded; no change to the candidate |
 | C-08 | TASK-042 V-03 | UXP-612's open expander with a reason had no L5 proof | — | Closed by TASK-051: the third test of `audit.spec.ts` opens a cost correction with its reason by Enter, at 200 % zoom and at 320 px, with the axe checks |
@@ -123,7 +123,7 @@ No agent takes part in any step below (EXC-13). Each step that makes, reads or t
 
 | Step | Who | What | Waits for |
 | --- | --- | --- | --- |
-| 1 | The Owner | Authorizes the tag `v1.0.0-rc.1` on `33a1b2e` (REL-10) | Section 12, Q-1 |
+| 1 | The Owner | Authorizes the tag `v1.0.0-rc.1` on `33a1b2e` (REL-10) | Done: D-155, Q-1, 30 November 2026 |
 | 2 | The Owner, as operator | Pushes the annotated tag to GitHub; the release workflow builds the image once, runs the image checks and publishes it to the GitHub Container Registry under `v1.0.0-rc.1`; its run's summary gives the digest and the integrity report (C-10: a `denied` answer stops there) | Step 1 |
 | 3 | The Owner | STAGING-DEPLOY: authorizes the deployment of exactly that tag and digest to staging by RB-20, with his own decision for staging on each high or critical finding of that digest's scan still present; the development and CI acceptances do not count (RELEASE_PROCESS section 4; D-142) | Step 2's digest and scan |
 | 4 | The operator, no agent present | Staging's replacement storage key; staging's recovery key pair (BKP-20); RB-14 part F.1 | Step 3 |
@@ -141,16 +141,16 @@ The report: the tag, the digest, the release run's number, the Owner's decisions
 | Criterion | State |
 | --- | --- |
 | AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | `BLOCKED`: `PASS` in CI on the candidate; the staging part of AUTH02 and SEC01 waits for section 9, and the cases this Task adds for the fast run and the final head |
-| AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `BLOCKED` on the Owner: C-01, C-02 and C-05 are departures that need a fix Task or his acceptance (section 12, Q-2) |
+| AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `BLOCKED`: C-01, C-02 and C-05 stay departures in the build, and C-03 one from UXA-08. The Owner's provisional acceptance for staging (D-155, Q-2) does not meet the criterion, and only a change of the baseline would (section 13) |
 | AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5); no S1 or S2 (section 6) |
-| AC-044-04 The candidate, its tag and its digest recorded | The candidate recorded; the tag and the digest `BLOCKED` on steps 1 and 2 of section 9 |
+| AC-044-04 The candidate, its tag and its digest recorded | The candidate recorded; the tag authorized (D-155, Q-1), not pushed yet; the tag and the digest `BLOCKED` on step 2 of section 9 |
 
 ## 11. Definition of Done
 
 | Dimension | State | Reason |
 | --- | --- | --- |
 | Business | `BLOCKED` | Section 10 |
-| UI and UX | `BLOCKED` | C-01, C-02, C-03, C-05 wait for the Owner |
+| UI and UX | `BLOCKED` | C-01, C-02, C-03, C-05 accepted only provisionally for staging (D-155); their final disposition needs a change of the baseline (section 13) |
 | Backend | `N/A` | No code: change control alone adds a fix (EXC-82) |
 | Database | `N/A` | No migration; the 22 of the candidate are listed in its release notes |
 | Security | `BLOCKED` | SEC01's and AUTH02's staging part; no agent reaches staging; no identity or secret in this evidence |
@@ -168,3 +168,41 @@ The Task stops here, before its review, with its work committed on the branch an
 - **Q-3, OPEN_ITEMS T-48** (C-05): whether RC-10 refuses an OPENING while a restore hold waits.
 - **Q-4, STAGING-DEPLOY** (section 9, step 3), once the digest and its scan exist.
 - **The operator's steps 4 to 6** of section 9, then his report.
+
+## 13. The Owner's answers (D-155) and the second stop
+
+The Owner answered on 30 November 2026. The tick resumed this Task with his note (`RUN resume TASK-044`, resume 1 of 3, 02:26 WIB), and his answers are recorded as D-155:
+
+| Question | His answer | Recorded state |
+| --- | --- | --- |
+| Q-1, the tag | `v1.0.0-rc.1` on `33a1b2e` approved, subject to REL-10 | Authorized; not pushed. The Owner pushes it as operator (section 9, step 2) |
+| Q-2, C-01, C-02, C-03, C-05 | Accepted provisionally, as known issues of the staging candidate, not as final production acceptance | Listed in the release notes, section 5; still departures in the build (section 6) |
+| Q-3, T-48 | RC-10's backend behaviour retained | No new refusal (D-074 not invoked); T-48's server question closed; its UX reconciliation open (OPEN_ITEMS T-48) |
+| Q-4, STAGING-DEPLOY | OPEN until the digest and its scan exist | `BLOCKED` on section 9, step 2 |
+
+**Can AC-044-02 be met under existing governance? No.**
+
+- The criterion asks that UX01 find no page or state that departs from the approved artifacts. The provisional acceptance leaves C-01, C-02 and C-05 in the build, and C-03 departs from UXA-08 of the approved ADAPTIVE_AND_ACCESSIBILITY.
+- An acceptance is not a passing result. TEST_STRATEGY section 8 has no state for an accepted departure: a suite whose case departs is not `PASS`, so neither UX01 nor UX02 can reach `FINAL_PASS` on this candidate.
+- Two routes remove a departure, and each changes the baseline:
+  - a fix Task of change control (EXC-82). That is a new Task (EXC-80), which the Owner excluded ("no additional Task"), and it needs a new candidate on which UX01 and UX02 run again (TS-32);
+  - a change control of the approved P7 artifacts, approved by hash. TASK-047 carries only T-20 (its section 4.3), so no Task of the baseline carries this one either.
+- So the Owner's stop condition applies: the decisions cannot satisfy AC-044-02 without a change of the baseline. This Task stops with `OWNER_DECISION` (CE-70). Nothing is marked `FINAL_PASS`, and every criterion keeps the state of section 10.
+
+**Where the final disposition of C-01, C-02, C-03 and C-05 happens.** Before this Task is `DONE`, since AC-044-02 and UX02's final point are this Task's. That is before TASK-045, TASK-046 and TASK-048 start, and before TASK-049 prepares RELEASE-AUTH. TASK-049 then confirms that every `FINAL_PASS`, UX01's and UX02's among them, still holds on the final candidate (TASK-049 scope item 1). RELEASE-AUTH stays the Owner's.
+
+**T-48's canonical UX reconciliation, with RC-10 retained.** The approved documents disagree. INTERACTION_INVENTORY UXI-228 offers "Batalkan mutasi" only "while the onboarding freeze is on and not held" (D-087, T-17 b; D-072). INTERACTION_CONTRACTS section 9's UXI-228 and COPY_DECK's note say only "while onboarding is active", and so does RC-10. UXP-403 follows the second reading. One of two changes reconciles them, and the Owner chooses:
+
+1. UXP-403 hides the control while a hold waits, as UXI-228 says. This changes no approved artifact, but it is a code fix, so it needs a fix Task of change control (EXC-80, EXC-82), a new candidate and UX01 again.
+2. A P7 change control approved by hash removes "and not held" from INTERACTION_INVENTORY UXI-228. This leaves UXP-403, INTERACTION_CONTRACTS and COPY_DECK as they are.
+
+**What the Owner and the operator need to decide or do.** None of these is waited for here:
+
+- **A.** A route for AC-044-02, which is a change of the baseline that only the Owner approves:
+  - for C-01, C-02, C-03 and C-05, fix Tasks or a change control of the artifacts by hash, with T-48's choice above among them;
+  - or a change of the criterion itself.
+- **B.** The operator's steps 2 and 4 to 6 of section 9, with Q-4 between them (step 3).
+
+The tag can be pushed and staging deployed with the known issues, as D-155 allows. That changes nothing in A.
+
+The stop is made with this record committed on the branch; nothing is pushed by it, and fast run 3 on `10f3493` stays the last fast run (three of ten). The documents changed here are DECISIONS, OPEN_ITEMS, this evidence, the release notes and CURRENT_HANDOFF; they touch no test, so no check of section 4 is invalidated (CE-45).
