@@ -55,14 +55,21 @@ DO $$ BEGIN RAISE EXCEPTION 'BantuKasir setup check: run it as a superuser with 
 WITH d AS (
     SELECT * FROM pg_catalog.pg_database WHERE datname = :'db'
 ), s AS (
-    SELECT s.setrole, pg_catalog.lower(c.setting) AS setting
+    -- Settings compare exactly as stored: the application reads
+    -- bantukasir.role=<value> case-sensitively (DatabaseRoles::marks() and
+    -- ::of()). Only the time zone's value, which PostgreSQL reads without
+    -- regard to case, is compared in lower case.
+    SELECT s.setrole,
+           CASE WHEN pg_catalog.lower(pg_catalog.split_part(c.setting, '=', 1)) = 'timezone'
+                THEN 'TimeZone=' || pg_catalog.lower(pg_catalog.substr(c.setting, pg_catalog.strpos(c.setting, '=') + 1))
+                ELSE c.setting END AS setting
     FROM pg_catalog.pg_db_role_setting s
     JOIN d ON d.oid = s.setdatabase
     CROSS JOIN LATERAL pg_catalog.unnest(s.setconfig) AS c(setting)
 ), r AS (
     SELECT DISTINCT setrole AS oid, pg_catalog.substr(setting, 17) AS logical
     FROM s
-    WHERE setrole <> 0 AND setting LIKE 'bantukasir.role=%'
+    WHERE setrole <> 0 AND pg_catalog.starts_with(setting, 'bantukasir.role=')
 ), expected(logical, settings) AS (
     VALUES ('migration', ARRAY['bantukasir.role=migration', 'idle_in_transaction_session_timeout=30s', 'lock_timeout=5s']),
            ('runtime', ARRAY['bantukasir.role=runtime', 'idle_in_transaction_session_timeout=30s', 'lock_timeout=5s', 'statement_timeout=10s', 'transaction_timeout=30s']),
@@ -90,8 +97,8 @@ WITH d AS (
                                                   JOIN pg_catalog.pg_database o ON o.oid = x.setdatabase
                                                   CROSS JOIN LATERAL pg_catalog.unnest(x.setconfig) AS c(setting)
                                                   WHERE o.datname <> :'db'
-                                                    AND pg_catalog.lower(c.setting) LIKE 'bantukasir.role=%'
-                                                    AND (pg_catalog.lower(c.setting) <> 'bantukasir.role=' || r.logical
+                                                    AND pg_catalog.starts_with(c.setting, 'bantukasir.role=')
+                                                    AND (c.setting <> 'bantukasir.role=' || r.logical
                                                          OR NOT (:'marker' IN ('local', 'test')
                                                                  AND coalesce(pg_catalog.shobj_description(o.oid, 'pg_database'), '') IN ('local', 'test'))))),
     ('no_memberships', NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members m JOIN r ON r.oid IN (m.roleid, m.member))),
@@ -102,7 +109,7 @@ WITH d AS (
                              = (SELECT pg_catalog.array_agg(x ORDER BY x) FROM pg_catalog.unnest(e.settings) AS u(x)))
                       AND NOT EXISTS (SELECT FROM s WHERE s.setrole <> 0 AND s.setrole NOT IN (SELECT oid FROM r))),
     ('database_settings', (SELECT pg_catalog.array_agg(setting ORDER BY setting) FROM s WHERE setrole = 0)
-                          IS NOT DISTINCT FROM ARRAY['timezone=utc']),
+                          IS NOT DISTINCT FROM ARRAY['TimeZone=utc']),
     ('database_privileges', coalesce((SELECT d.datacl IS NOT NULL FROM d), false)
                             AND NOT EXISTS (SELECT FROM d CROSS JOIN LATERAL pg_catalog.aclexplode(d.datacl) p
                                             WHERE p.grantee <> d.datdba
@@ -127,7 +134,7 @@ SET search_path = pg_catalog, pg_temp;
 SET client_min_messages = warning;
 
 WITH s AS (
-    SELECT s.setrole, pg_catalog.lower(c.setting) AS setting
+    SELECT s.setrole, c.setting
     FROM pg_catalog.pg_db_role_setting s
     CROSS JOIN LATERAL pg_catalog.unnest(s.setconfig) AS c(setting)
     WHERE s.setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database())

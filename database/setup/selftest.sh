@@ -18,7 +18,8 @@
 #     the setup runs past them, then they are removed.
 #
 # It touches only the test database bantukasir_test, after checking that its
-# marker is "test", and the local roles of local.sh. With the argument
+# marker is "test", and the local roles of local.sh, whose logical role in the
+# local database bantukasir one probe changes and the setup restores. With the argument
 # "cleanup" it only removes what an interrupted run may have left; local.sh
 # calls it so before the setup.
 set -eu
@@ -207,6 +208,22 @@ in_test -c 'CREATE EXTENSION citext SCHEMA public' > /dev/null
 verify_mismatch "another extension" extensions
 refuse_with_probe "an extension other than plpgsql and pg_trgm" "the database holds an extension other than plpgsql" \
     "$test_db" BANTUKASIR_SETUP_MARKER=test
+
+# The read-only check compares the logical role exactly, as DatabaseRoles reads
+# it: a marker in upper case fails, in this database and in the local database
+# that shares the roles, the check changes nothing, and the setup restores the
+# marker (D-152, review of #69).
+# upper_case_marker <database> <marker> <check>
+upper_case_marker() {
+    psql -X -q -v ON_ERROR_STOP=1 -d postgres -c "ALTER ROLE bk_runtime IN DATABASE $1 SET bantukasir.role TO 'RUNTIME'"
+    probed="$(state)"
+    verify_mismatch "the logical role RUNTIME in $1" "$3"
+    [ "$(state)" = "$probed" ] || fail "the read-only setup check changed the state with the logical role RUNTIME in $1"
+    BANTUKASIR_SETUP_DATABASE="$1" BANTUKASIR_SETUP_MARKER="$2" run > /dev/null
+    [ "$(state)" = "$before" ] || fail "the setup did not restore the logical role in $1"
+}
+upper_case_marker "$db" test three_logical_roles
+upper_case_marker bantukasir local roles_serve_no_other_database
 
 # 3. Objects of the migration role in the schema public stay inert ----------------------
 
