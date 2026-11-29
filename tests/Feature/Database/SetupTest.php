@@ -167,7 +167,7 @@ final class SetupTest extends DatabaseTestCase
         // The migration role owns the schema public; a superuser session that
         // searched it could run the migration role's functions or operators
         // (review finding R-01). The executed proof is selftest.sh's section 3.
-        foreach (['database/setup/setup.sql', 'database/setup/state.sql'] as $path) {
+        foreach (['database/setup/setup.sql', 'database/setup/state.sql', 'database/setup/verify.sql'] as $path) {
             $lines = array_values(array_filter(
                 array_map('trim', explode("\n", (string) file_get_contents(base_path($path)))),
                 fn (string $line): bool => $line !== '' && ! str_starts_with($line, '--'),
@@ -188,6 +188,35 @@ final class SetupTest extends DatabaseTestCase
         }
 
         $this->assertStringContainsString("-c 'SET search_path = pg_catalog, pg_temp'", (string) file_get_contents(base_path('database/setup/selftest.sh')));
+    }
+
+    public function test_the_setup_check_of_d152_only_reads(): void
+    {
+        // database/setup/verify.sql: executed by selftest.sh and image-checks.sh
+        // in read-only transactions; here, that it holds no statement that
+        // changes anything and that its only output is its verdict.
+        $script = (string) file_get_contents(base_path('database/setup/verify.sql'));
+        $uncommented = (string) preg_replace("/--[^\n]*/", '', $script);
+        $code = (string) preg_replace("/'(?:[^']|'')*'/", '', $uncommented);
+
+        $this->assertDoesNotMatchRegularExpression('/\b(CREATE|ALTER|DROP|GRANT|REVOKE|INSERT|UPDATE|DELETE|TRUNCATE|COMMENT|COPY|VACUUM|REINDEX|CLUSTER|LOCK|CALL|RESET|EXECUTE|PREPARE)\b/i', $code);
+        $this->assertDoesNotMatchRegularExpression('/\b(set_config|nextval|setval|lo_\w+|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|dblink\w*)\s*\(/i', $uncommented);
+        $this->assertDoesNotMatchRegularExpression('/\\\\(o\b|out|w\b|write|copy|g\b|gx|gexec|!|i\b|ir\b|include|lo_)/', $code);
+        $this->assertSame(2, preg_match_all('/^DO \$\$ BEGIN RAISE EXCEPTION /m', $script), 'the only DO blocks raise an error');
+        $this->assertSame(2, preg_match_all('/^DO /m', $script));
+        $this->assertSame(2, preg_match_all('/^SET search_path = pg_catalog, pg_temp;$/m', $script));
+        $this->assertSame(2, preg_match_all('/^SET client_min_messages = warning;$/m', $script));
+        $this->assertSame(4, preg_match_all('/^SET /m', $script), 'no other setting');
+
+        // Every query's result goes to \gset, and only the verdict is printed.
+        foreach (preg_split('/\n/', $code) ?: [] as $line) {
+            if (preg_match('/;\s*$/', $line) === 1) {
+                $this->assertMatchesRegularExpression('/^(SET |DO )/', $line, 'a statement whose result would be printed');
+            }
+        }
+        $this->assertSame(4, preg_match_all('/\\\\gset\s*$/m', $code));
+        preg_match_all('/^\\\\echo .*$/m', $script, $echoes);
+        $this->assertSame(["\\echo 'BANTUKASIR SETUP STATE OK'", "\\echo 'BANTUKASIR SETUP STATE MISMATCH' :bk_cluster_failed :bk_inside_failed"], $echoes[0]);
     }
 
     public function test_local_ci_and_the_tests_run_the_same_script_with_the_pinned_psql(): void

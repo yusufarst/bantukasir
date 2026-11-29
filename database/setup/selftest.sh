@@ -4,7 +4,9 @@
 #
 #  0. PostgreSQL's default rights on the schema public of a new database;
 #  1. a second run on the test database changes nothing (database/setup/state.sql
-#     before and after);
+#     before and after), and the read-only check database/setup/verify.sql
+#     finds that state, changes nothing, and names the check that a probe of
+#     section 2 breaks (D-152);
 #  2. each refusal below exits with an error that names it, before any change:
 #     the state of the cluster and of the test database is the same afterwards,
 #     and the database it would have created does not exist. Some cases first
@@ -16,7 +18,8 @@
 #     the setup runs past them, then they are removed.
 #
 # It touches only the test database bantukasir_test, after checking that its
-# marker is "test", and the local roles of local.sh. With the argument
+# marker is "test", and the local roles of local.sh, whose logical role in the
+# local database bantukasir one probe changes and the setup restores. With the argument
 # "cleanup" it only removes what an interrupted run may have left; local.sh
 # calls it so before the setup.
 set -eu
@@ -92,6 +95,19 @@ after="$(state)"
 [ "$before" = "$after" ] || fail "a second run on $db changed the state"
 echo "setup self-test: a second run changes nothing"
 
+# The read-only check of D-152 (database/setup/verify.sql) finds the state that
+# the setup left. The stage is "any": a local volume may already hold the
+# migrations; image-checks.sh proves the stage "empty" on a new database. Its
+# sessions are read-only transactions, so a statement that changed anything
+# would fail.
+verify() {
+    PGOPTIONS='-c default_transaction_read_only=on' \
+        psql -X -At -v ON_ERROR_STOP=1 -v db="$db" -v marker=test -v stage=any -d postgres -f /setup/verify.sql
+}
+[ "$(verify)" = "BANTUKASIR SETUP STATE OK" ] || fail "the read-only setup check does not find the state of the setup on $db"
+[ "$(state)" = "$before" ] || fail "the read-only setup check changed the state"
+echo "setup self-test: the read-only setup check finds the state of the setup"
+
 # 2. Refusals --------------------------------------------------------------------------
 
 out="$(mktemp)"
@@ -124,6 +140,16 @@ refuse_with_probe() {
     refuse "$@"
     cleanup
     [ "$(state)" = "$before" ] || fail "$1: the state changed"
+}
+
+# verify_mismatch <case> <check>: with a probe in place, the read-only check
+# fails and names <check>.
+verify_mismatch() {
+    if verify > "$out" 2>&1; then
+        fail "the read-only setup check passed with $1"
+    fi
+    grep -q "^BANTUKASIR SETUP STATE MISMATCH .*\b$2\b" "$out" || { cat "$out" >&2; fail "the read-only setup check failed with $1 without naming $2"; }
+    echo "setup self-test: the read-only setup check names $2 with $1"
 }
 
 probe="BANTUKASIR_SETUP_DATABASE=bantukasir_setup_probe"
@@ -159,24 +185,45 @@ refuse_unchanged "the local roles for a drill database" "a named role serves ano
     "$probe" BANTUKASIR_SETUP_MARKER=drill $passwords
 
 psql -X -q -v ON_ERROR_STOP=1 -d postgres -c 'GRANT bk_backup TO bk_runtime'
+verify_mismatch "a membership" no_memberships
 refuse_with_probe "a named role that is a member of another" "a named role is a member of a role or has members" \
     "$test_db" BANTUKASIR_SETUP_MARKER=test
 
 in_test -c 'CREATE SCHEMA harness_probe' > /dev/null
+verify_mismatch "another schema" schemas
 refuse_with_probe "another schema than public" "the database holds a schema other than public" \
     "$test_db" BANTUKASIR_SETUP_MARKER=test
 
 in_test -c 'CREATE TABLE public.harness_probe (id integer)' > /dev/null
+verify_mismatch "a table of another owner" public_objects_owned
 refuse_with_probe "a table that the migration role does not own" "the schema public holds a relation that the migration role does not own" \
     "$test_db" BANTUKASIR_SETUP_MARKER=test
 
 in_test -c "CREATE FUNCTION public.harness_probe() RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT 1'" > /dev/null
+verify_mismatch "a function of another owner" public_objects_owned
 refuse_with_probe "a function that the migration role does not own" "the schema public holds a function that the migration role does not own" \
     "$test_db" BANTUKASIR_SETUP_MARKER=test
 
 in_test -c 'CREATE EXTENSION citext SCHEMA public' > /dev/null
+verify_mismatch "another extension" extensions
 refuse_with_probe "an extension other than plpgsql and pg_trgm" "the database holds an extension other than plpgsql" \
     "$test_db" BANTUKASIR_SETUP_MARKER=test
+
+# The read-only check compares the logical role exactly, as DatabaseRoles reads
+# it: a marker in upper case fails, in this database and in the local database
+# that shares the roles, the check changes nothing, and the setup restores the
+# marker (D-152, review of #69).
+# upper_case_marker <database> <marker> <check>
+upper_case_marker() {
+    psql -X -q -v ON_ERROR_STOP=1 -d postgres -c "ALTER ROLE bk_runtime IN DATABASE $1 SET bantukasir.role TO 'RUNTIME'"
+    probed="$(state)"
+    verify_mismatch "the logical role RUNTIME in $1" "$3"
+    [ "$(state)" = "$probed" ] || fail "the read-only setup check changed the state with the logical role RUNTIME in $1"
+    BANTUKASIR_SETUP_DATABASE="$1" BANTUKASIR_SETUP_MARKER="$2" run > /dev/null
+    [ "$(state)" = "$before" ] || fail "the setup did not restore the logical role in $1"
+}
+upper_case_marker "$db" test three_logical_roles
+upper_case_marker bantukasir local roles_serve_no_other_database
 
 # 3. Objects of the migration role in the schema public stay inert ----------------------
 

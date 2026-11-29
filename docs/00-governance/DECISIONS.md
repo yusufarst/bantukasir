@@ -4,7 +4,7 @@ The single log of decisions for BantuKasir. A decision made in conversation does
 
 ## 1. How to use this log
 
-- Identifiers are permanent and continue the original numbering. The next free identifier is **D-152**.
+- Identifiers are permanent and continue the original numbering. The next free identifier is **D-153**.
 - "Source" says who decided: **Owner**, or **Planner** (a planning agent acting on its own authority under the rules of the time).
 - "Status" says whether the decision is in force today. `REVALIDATION PENDING` means the decision still applies but the Owner has been asked to re-confirm it; the item number refers to [OPEN_ITEMS](OPEN_ITEMS.md).
 - D-001 to D-018 were recorded on 2 and 3 October 2026 in the former register, now [legacy/10-DECISIONS.md](legacy/10-DECISIONS.md). The table below summarizes them in English. For the exact meaning of D-001 to D-018 the original Indonesian wording governs; for whether a decision is in force, this log governs.
@@ -180,6 +180,7 @@ All by the Owner (Asia/Jakarta). D-019 to D-025 answer the questions of the [re-
 | D-149 | 29 November 2026: measured evidence before the cutover with no calendar wait. (1) G4's recovery point before the cutover is a provisional value: staging's runs on the production schedule (at least six consecutive scheduled runs), production's runs since its first scheduled run (at least two consecutive successes), and never less than the schedule's bound of 5 hours 30 minutes; demonstrated compliance stays production's own 30 days (question 40, revised, OPEN). (2) PIL-03's remote re-verification is made at its earliest valid point: both production drills, which download from the store and compare SHA-256 with the upload's, and a second download of the empty-production drill's copy, held only in `db/6h/`, at the populated drill; a missing object younger than its retention is an S1 incident. The Sunday re-verification of the weekly tier continues. Accepting the pilot before its first pass is the Owner's answer to question 41 (OPEN). Residual risks R-BKP-01 and R-BKP-02 are left for the Owner. Questions 40 and 41 answered A by D-150. | Owner: his second review of pull request #67. Terms in section 6. |
 | D-150 | 29 November 2026: (1) gate OPERATOR SATISFIED, with the Owner himself as the human operator, every operator rule binding him in that role; (2) question 39 answered B: the pin raised to `postgres:18.7-trixie` by digest, to be proved by this change's CI before its merge; staging to move by a minor update in phase A; production checked on that image in phase C; no downgrade; (3) question 40 answered A, accepting R-BKP-01 under D-149's mitigations, subject to the measured evidence and his final confirmation at G4, which stays OPEN; (4) question 41 answered A, accepting R-BKP-02 under D-149's mitigations. RB-14's phase A step 1 settles R-TGT-01 by fingerprints, without disclosing or blindly rotating a key; that part is superseded by D-151. No other gate changes, and the HOLD of D-141 stays. | Owner: his directive "Proceed to operational execution". Terms in section 6. |
 | D-151 | 29 November 2026: R-TGT-01 reviewed against the Owner's statement that the earlier disclosure was a private one, to a third-party chat service, and is not a confirmed public exposure. By his decision no historical credential is identified, inspected or rotated for it: R-TGT-01 is no longer an incident to close, and is carried as a residual risk accepted by the Owner in section 5, not as verified closed. It stops being a condition of TARGET-STAGING's item 3, and RB-14's phase A step 1 loses its R-TGT-01 procedure. A concrete sign of misuse later is an incident under RB-05. His priority, that no credential or private operational detail reaches GitHub, stays enforced by the publication guard before every push and CI's secret scan, unchanged. No other gate changes, and the HOLD of D-141 stays. | Owner: his directive "Simplify R-TGT-01 and proceed". Terms in section 6. |
+| D-152 | 29 November 2026: phase A consolidated. (1) The Owner's checks of 29 November 2026 are recorded in ENVIRONMENTS section 17.1 and not repeated: item 2 in full (Ubuntu 24.04.5 LTS, Coolify 4.7.6, automatic security updates, the personal `sudo` account, `python3` present and `htpasswd` absent on the server), item 3's two names of the certificate, the memory read again, and staging's image `postgres:18.6-trixie`. (2) ENV-30's provenance, where a database's creation by `database/setup/setup.sql` cannot be shown after the fact, is shown by the read-only check `database/setup/verify.sql`: it finds every property that the idempotent script sets, prints no name, and is proved by the setup's self-test and the image checks. A mismatch is a stop for the Owner; a run of `setup.sql` or a recreation needs his approval of that exact operation. (3) RB-14's phase A holds only what remains, in one order. No other gate changes, and the HOLD of D-141 stays. | Owner: his directive "Consolidate operational execution". Terms in section 6. |
 
 ## 4. Facts supplied by the Owner
 
@@ -3121,3 +3122,48 @@ He also asked for the decision to be made through this log, with no verification
   - the operator's private record, which alone holds hostnames, addresses, fingerprints, keys and the service's name; the operator reports only sanitized results (RB-14).
 - **Unchanged.** Every gate keeps its state; TARGET-STAGING, TARGET, TARGET-PRODUCTION, G4-STORE, G4-SEALED and G4 stay OPEN. The HOLD of D-141 stays, and TASK-044 starts only on the Owner's explicit instruction to resume after TARGET-STAGING is recorded. FULL V1 holds, with no added cost, memory or Task.
 - **Amended as necessary consequences:** ENVIRONMENTS sections 17, 17.1 and 18; OPERATIONS_RUNBOOK RB-14; OPEN_ITEMS's TARGET row; the D-150 row and section of this log; section 5 of this log; and CURRENT_HANDOFF last.
+
+### D-152 — Phase A consolidated, and the setup's provenance shown by a read-only check
+
+The Owner gave this in his directive "Consolidate operational execution" of 29 November 2026, after pull request #68 was merged as `10b7eae` with CI green on `develop` (run 46237979991). In English as he wrote it, apart from the other service's name:
+
+> Reuse the following operator evidence: Ubuntu 24.04.5 LTS, Coolify 4.7.6. Automatic security updates enabled. Personal operator sudo access verified. Python3 available; htpasswd absent. RAM: 15992 MiB total, 14289 MiB available. Origin certificate SAN: exactly two intended hostnames. Staging PostgreSQL: pinned 18.6 Trixie. Historical setup.sql execution remains unverified.
+> Resolve the setup provenance blocker through read-only verification and formal change control if necessary. Prefer non-destructive verification over recreation.
+
+He also asked for every remaining requirement of RB-14's phase A in one ordered plan, valid evidence reused and no completed check repeated. The other service's isolation, the restrictions on the shared infrastructure, D-151, the publication guard and the HOLD of D-141 are preserved. He asked for no added Task, cost, memory, credential rotation, database reset, server access by agents or deployment.
+
+- **The evidence recorded.** ENVIRONMENTS section 17.1 records those checks as the Owner's own:
+  - item 2 in full: the release, Coolify's version, the security updates and the personal `sudo` account. `python3` present and `htpasswd` absent on the server decide where RB-14's B.1 and B.5 run.
+  - item 3: the certificate's subject alternative names are exactly the two BantuKasir hostnames.
+  - item 1: the available memory read again, 14,289 MiB of 15,992 MiB. That it was read with the other services running as usual is still to be stated. So is the region and provider in the private record.
+  - item 5: staging's image `postgres:18.6-trixie`, the precondition of its minor update to 18.7.
+
+  The host session recorded them without reaching the server. A release, a version or a memory figure identifies nothing, and no hostname, address or name of the other service is written.
+- **The provenance of ENV-30.** ENV-30 requires a database and its roles to come from the reviewed script. For staging, that the commands run were the script's cannot be shown after the fact. The database's state can be shown instead.
+  - `database/setup/setup.sql` is idempotent: a second run changes nothing, which `selftest.sh` proves at every start. So a database in the state it leaves is, for every property it manages, the database it makes.
+  - The new `database/setup/verify.sql` checks that state read-only, as a superuser:
+    - the marker, the encoding, the locale and a superuser as owner;
+    - exactly three roles marked migration, runtime and backup in the database's own settings, each with the script's attributes, a SCRAM password (or none for local and test), no membership and no role-wide setting, and none marked for another database except as the script allows between local and test;
+    - each role's settings and the database's time zone, exactly;
+    - `CONNECT` for those three only and nothing for `PUBLIC`;
+    - no schema but `public`, owned by the migration role, with `USAGE` only for the two others;
+    - only `plpgsql` and the migration role's `pg_trgm`;
+    - and, at the stage `empty`, nothing else in `public` and no default privileges.
+  - It takes no role name, prints no name, password or hash, and changes nothing; it runs in read-only transactions.
+  - It is proved where the script runs:
+    - `selftest.sh` shows that it finds the test database's state and leaves it unchanged, and names the broken check for each of seven probes, two of them a logical role in upper case;
+    - `image-checks.sh` shows that it finds the state of a new database that the script made with passwords under the marker `staging`, before and after the migrations, and that it names the failed check for another marker and, after the migrations, for the stage `empty`;
+    - `SetupTest` shows that it holds no statement that changes anything and prints only its verdict.
+  - Settings are compared exactly as stored, because the application reads `bantukasir.role=<value>` case-sensitively (`DatabaseRoles::marks()` and `::of()`). Only the time zone's value, which PostgreSQL reads without regard to case, is compared in lower case. So a marker such as `RUNTIME` is a mismatch, in the database and in another database that shares the roles. `selftest.sh` proves both, shows that the check changes nothing, and shows that the setup restores the marker. This fixes the automated review's finding on pull request #69, which the Owner's second review confirmed as blocking the merge.
+  - An independent review found 3 MUST-FIX findings, all false results in cases no caller met: roles marked for another database not checked, passwords refused for local and test, and a domain over an array type passing the stage `empty`. It also found 3 SHOULD-FIX findings: an SQL error in place of the verdict, refusals in the image checks accepting any failure, and weak static assertions. All six are fixed.
+  - On staging, `BANTUKASIR SETUP STATE OK` meets item 5's provenance.
+  - A mismatch is a stop for the Owner, with only the names of the failed checks reported. He may approve one run of `setup.sql`, which drops nothing, given the roles' existing passwords, so no credential is rotated. A recreation is destructive and is considered only if that run refuses. Each needs his approval of that exact operation.
+  - The same check serves production in phase C, under the marker `production`.
+- **The order of phase A.** RB-14's "Phase A in one session" now holds only what remains:
+  1. step 1: item 1's statement, item 9's free-tier record, the read-only check, and staging's minor update to 18.7, after which the read-only check is run again;
+  2. part A from A.3;
+  3. parts B to E, with B.1 and B.5 on the server;
+  4. item 4's separation;
+  5. one sanitized report.
+- **Unchanged.** Every gate keeps its state; TARGET-STAGING, TARGET, TARGET-PRODUCTION, G4-STORE, G4-SEALED and G4 stay OPEN. D-151 and the publication guard stay. The HOLD of D-141 stays, and TASK-044 starts only on the Owner's explicit instruction to resume after TARGET-STAGING is recorded. FULL V1 holds, with no added cost, memory, Task or credential rotation.
+- **Amended as necessary consequences:** `database/setup/verify.sql` (new), `database/setup/selftest.sh`, `scripts/checks/image-checks.sh`, `.dockerignore`, `SetupTest`; ENVIRONMENTS ENV-30 and sections 17 and 17.1; OPERATIONS_RUNBOOK RB-14; and CURRENT_HANDOFF last.
