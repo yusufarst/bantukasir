@@ -190,7 +190,7 @@ A backup that keeps failing for more than a day is reported to the Owner.
 ENVIRONMENTS ENV-23, ENV-24 and section 9.1. The operator runs it; no agent reaches the server, Cloudflare or a credential (ENV-03). The gate credential and the origin-pull key are made and handled where no AI agent session watches the terminal or the screen.
 
 **When the Owner is the operator (D-150)**, on the machine where the agent sessions run, these rules hold. None of them costs money or memory.
-- Every step that makes, reads or types a credential or a key runs with every agent session closed. Those steps are step 1's key handling, B.1, B.2 to C.2, and each sign-in to Coolify, Cloudflare, the backup store or the heartbeat monitor. The sessions to close are the executor's host session and its watcher, any other session of the Claude app, and any browser extension through which an agent acts.
+- Every step that makes, reads or types a credential or a key runs with every agent session closed. Those steps are B.1, B.2 to C.2, and each sign-in to Coolify, Cloudflare, the backup store or the heartbeat monitor. The sessions to close are the executor's host session and its watcher, any other session of the Claude app, and any browser extension through which an agent acts.
 - Those commands run in a terminal outside the Claude app, and the dashboards in a browser profile with no agent extension.
 - A new private key gets a passphrase and is kept outside the project's folders.
 
@@ -201,36 +201,7 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 **Phase A in one session (gate TARGET-STAGING; D-147).** The operator closes phase A of ENVIRONMENTS section 17 in this order, in one session, and sends the Owner one sanitized report. It reuses every result already recorded in ENVIRONMENTS section 17.1 and repeats none of them.
 
 1. Before anything is installed, record in the private record, with only the sanitized result reported:
-   - **R-TGT-01:** the exposed key's kind, and whether it still works anywhere. A key still in use is replaced as ENVIRONMENTS section 16 says for its kind, and only that key. Then the old key is recorded as no longer working. If it is the origin certificate's key, RB-07 replaces the certificate before step 3, and its new expiry is recorded. The evidence is the operator's own, by fingerprints that stay in the private record; no key is shown, copied or sent (D-150):
-     - **No copy of the exposed key at hand:** the key of that kind that the private record names as exposed is replaced as section 16 says, and the old one is recorded as no longer working. That replaces one named key; it is not a blind rotation.
-     - **An SSH key**, including Coolify's own key to the server:
-       - On the operator's machine, read the exposed key's fingerprint: `ssh-keygen -lf <exposed key file>`.
-       - On the server, read what can accept a key: `sudo sshd -T | grep -iE '^(authorizedkeysfile|authorizedkeyscommand|trustedusercakeys|hostkey) '`. An `authorizedkeyscommand` or `trustedusercakeys` other than `none` is a stop for the Owner, because it can accept a key that no file lists.
-       - Then read the fingerprints in every account's files: `sudo sh -c 'getent passwd | cut -d: -f6 | sort -u | while read -r h; do for f in "$h/.ssh/authorized_keys" "$h/.ssh/authorized_keys2"; do [ -f "$f" ] && ssh-keygen -lf "$f" | sed "s|^|$f |"; done; done'`. Those are OpenSSH's default names; add every other path that the line `authorizedkeysfile` names. Then read the host keys: `for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done`.
-       - A match in an account of the other service is a stop, for coordination with its owner (ENVIRONMENTS section 17.1, item 1).
-       - A match in an authorized-keys file means the key still works:
-         1. Make a new pair on the operator's machine (`ssh-keygen -t ed25519`, with a passphrase) and add its public key.
-         2. Sign in with it in a second session, keeping the first open. Only then remove the old line.
-         3. Coolify's own key may serve the other service's deployments too. For it, tell that service's owner first, set the new key in Coolify's setting for the server, and run its "Validate" before the old line goes.
-       - Prove the old key refused, from the operator's machine: `ssh -v -i <exposed key file> -o IdentitiesOnly=yes <user>@<ORIGIN> true 2>&1 | grep -E 'Offering public key|Server accepts key|Permission denied'`, where `<user>` is the account whose file held the match.
-         - It must show `Offering public key` with the exposed key's fingerprint, then `Permission denied`, and never `Server accepts key`.
-         - Then the server's scan above must show no match.
-       - A host key that matches:
-         1. Tell the other service's owner first: every SSH client of the server, that service's included, will see a changed host key.
-         2. Keep the current session open. Move the old pair to a root-only folder outside `/etc/ssh`, then run `sudo ssh-keygen -A` and `sudo systemctl reload ssh`.
-         3. On the operator's machine, run `ssh-keygen -R <ORIGIN>`. Open a second session, and compare the fingerprint it shows with the new one read on the server.
-         4. Delete the old pair.
-       - No match anywhere: the key no longer works on this server. The other places it was registered, in the private record, are checked the same way.
-     - **The origin certificate's key**, compared as DER, because Git Bash's OpenSSL writes PEM with Windows line endings: `openssl pkey -in <exposed key file> -pubout -outform DER | openssl sha256` on the operator's machine, and `sudo openssl x509 -in <origin certificate> -noout -pubkey | openssl pkey -pubin -outform DER | openssl sha256` on the server.
-       - Equal: RB-07.
-         - The new certificate and key replace the old ones under the same file names that `bantukasir-tls.yaml` already uses, each by `install` to `<name>.tmp`, then `mv`. The content of `bantukasir-tls.yaml` never changes (part H.6; ENVIRONMENTS section 9.1).
-         - If the proxy must be made to reload, rewrite that file with byte-identical content. Copy it to `/root/bantukasir-ingress/`, check it with `cmp` against the original, then `install` it to `<DYNAMIC>/bantukasir-tls.yaml.tmp` and `mv` it into place.
-         - Check that the proxy serves the new certificate, then E.9 and A.4.
-         - Revoke the old certificate at Cloudflare, and record the new expiry.
-       - Different: the exposed key is not the one served. Its certificate is still revoked at Cloudflare if it is listed there as active.
-     - **An access key or token of a provider** (Cloudflare, Coolify, the backup store, the heartbeat monitor, the code host): the provider's own list shows it as active or not, by its name or identifier, never its secret. If it is active, it is revoked there and replaced as section 16 says, and the list then shows it revoked.
-     - **Another kind:** a stop for the Owner.
-     - **Report:** the kind; "still worked, yes or no"; "replaced, and the old one refused or revoked, yes or no".
+   - **R-TGT-01:** no step. By the Owner's decision it is carried as his accepted risk, and no historical credential is identified, inspected or rotated (D-151; ENVIRONMENTS section 17.1). A concrete sign of misuse met during phase A, such as an unknown sign-in, an unknown authorized key or a certificate the operator did not issue, is RB-05 and a stop for the Owner, and the session ends there.
    - **Item 2:** Coolify's version, from its dashboard; the operating system's release (`cat /etc/os-release`), a long-term-support release that Coolify supports; that the upgrade timer installs security updates (`systemctl cat apt-daily-upgrade.timer` and the unattended-upgrades origins, or the distribution's equivalent); and the personal account with `sudo` that the operator signs in with. Also whether `python3` and `htpasswd` are on the server (`command -v python3 htpasswd`), for parts B.1 and B.5.
    - **Item 1:** that the available memory of 14,279 MiB was read with the other services running as usual (`free -m` again, if unsure); the region and the provider.
    - **Item 3:** that the origin certificate names exactly the two hostnames: `openssl x509 -in <origin certificate> -noout -ext subjectAltName`.
@@ -260,7 +231,6 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 5. Report to the Owner, with nothing that identifies the server:
    - the results of step 1;
    - E.1 to E.9;
-   - "R-TGT-01 closed, yes or no";
    - "separation as far as it exists, yes or no".
 
    Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141.
