@@ -187,19 +187,39 @@ A backup that keeps failing for more than a day is reported to the Owner.
 
 ### RB-14 — The BantuKasir ingress on a shared proxy (D-146, D-147)
 
-ENVIRONMENTS ENV-23, ENV-24 and section 9.1. The operator runs it; no agent reaches the server, Cloudflare or a credential (ENV-03). The gate credential and the origin-pull key are made and handled where no AI agent session watches the terminal or the screen. Only the sanitized results go to the Owner: status codes, yes or no, dates. Hostnames, the server's address, the hash, the key and the service's name stay on the server and in the operator's private record.
+ENVIRONMENTS ENV-23, ENV-24 and section 9.1. The operator runs it; no agent reaches the server, Cloudflare or a credential (ENV-03). The gate credential and the origin-pull key are made and handled where no AI agent session watches the terminal or the screen.
+
+**When the Owner is the operator (D-150)**, on the machine where the agent sessions run, these rules hold. None of them costs money or memory.
+- Every step that makes, reads or types a credential or a key runs with every agent session closed. Those steps are B.1, B.2 to C.2, and each sign-in to Coolify, Cloudflare, the backup store or the heartbeat monitor. The sessions to close are the executor's host session and its watcher, any other session of the Claude app, and any browser extension through which an agent acts.
+- Those commands run in a terminal outside the Claude app, and the dashboards in a browser profile with no agent extension.
+- A new private key gets a passphrase and is kept outside the project's folders.
+
+Only the sanitized results go to the Owner: status codes, yes or no, dates. Hostnames, the server's address, the hash, the key and the service's name stay on the server and in the operator's private record.
 
 Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>` the server's address, `<DYNAMIC>` the folder of the proxy's dynamic files (the one that holds `bantukasir-tls.yaml`), and `<PROXY_CERT_DIR>` the certificate folder as that file names it inside the proxy. With the mount the operator recorded, `/data/coolify/proxy` on the host is `/traefik` in the proxy, so `<DYNAMIC>` is a folder under `/data/coolify/proxy` and `<PROXY_CERT_DIR>` a path under `/traefik`.
 
 **Phase A in one session (gate TARGET-STAGING; D-147).** The operator closes phase A of ENVIRONMENTS section 17 in this order, in one session, and sends the Owner one sanitized report. It reuses every result already recorded in ENVIRONMENTS section 17.1 and repeats none of them.
 
 1. Before anything is installed, record in the private record, with only the sanitized result reported:
-   - **R-TGT-01:** the exposed key's kind, and whether it still works anywhere. A key still in use is replaced as ENVIRONMENTS section 16 says for its kind, and only that key. Then the old key is recorded as no longer working. If it is the origin certificate's key, RB-07 replaces the certificate before step 3, and its new expiry is recorded.
-   - **Item 2:** Coolify's version, from its dashboard; the operating system's release (`cat /etc/os-release`), a long-term-support release that Coolify supports; that the upgrade timer installs security updates (`systemctl cat apt-daily-upgrade.timer` and the unattended-upgrades origins, or the distribution's equivalent); and the personal account with `sudo` that the operator signs in with.
+   - **R-TGT-01:** no step. By the Owner's decision it is carried as his accepted risk, and no historical credential is identified, inspected or rotated (D-151; ENVIRONMENTS section 17.1). A concrete sign of misuse met during phase A, such as an unknown sign-in, an unknown authorized key or a certificate the operator did not issue, is RB-05 and a stop for the Owner, and the session ends there.
+   - **Item 2:** Coolify's version, from its dashboard; the operating system's release (`cat /etc/os-release`), a long-term-support release that Coolify supports; that the upgrade timer installs security updates (`systemctl cat apt-daily-upgrade.timer` and the unattended-upgrades origins, or the distribution's equivalent); and the personal account with `sudo` that the operator signs in with. Also whether `python3` and `htpasswd` are on the server (`command -v python3 htpasswd`), for parts B.1 and B.5.
    - **Item 1:** that the available memory of 14,279 MiB was read with the other services running as usual (`free -m` again, if unsure); the region and the provider.
    - **Item 3:** that the origin certificate names exactly the two hostnames: `openssl x509 -in <origin certificate> -noout -ext subjectAltName`.
    - **Item 9:** the free-tier record of ENVIRONMENTS section 15, read again against the providers' current terms.
-   - **Item 5 for staging:** that staging's database, roles and marker were created by the reviewed script of ENV-30, `database/setup/setup.sql`, with the role names and passwords given at run time. If they were created another way, it is a stop for the Owner: recreating staging's empty database by that script is a destructive operation that needs his approval of that exact operation. The privilege test of DB01 on the target is TASK-045's (its scope item 2). Question 39 does not hold staging's part: staging runs the version pinned now, 18.6. If the Owner raises the pin to 18.7, staging moves to 18.7 as a minor update that keeps its data, before its next deployment (ENVIRONMENTS section 17.1, TD-TGT-01).
+   - **Item 5 for staging:** that staging's database, roles and marker were created by the reviewed script of ENV-30, `database/setup/setup.sql`, with the role names and passwords given at run time. If they were created another way, it is a stop for the Owner: recreating staging's empty database by that script is a destructive operation that needs his approval of that exact operation. The privilege test of DB01 on the target is TASK-045's (its scope item 2).
+   - **Item 5, staging's minor update to 18.7** (question 39 answered B; ENVIRONMENTS section 17.1, TD-TGT-01; D-150), once the pull request of D-150 has passed CI on its final head:
+     - **Timing.** Until that pull request is merged, staging runs ahead of `develop`'s pin. That gap is allowed because staging receives no deployment before TASK-044, which starts only after the merge.
+     - **Precondition.** In Coolify, record the current image of staging's PostgreSQL resource in the private record. It must be `postgres:18.6-trixie`, the same Debian trixie family with glibc 2.41. Any other image is a stop for the Owner, because a change of family is not a minor update.
+     - **Backup.** RB-13 updates PostgreSQL after a backup. Staging holds only the roles and the marker that `database/setup/setup.sql` made, and no backup of it exists before TASK-045, so the recorded image is its rollback instead.
+     - **Update.** Set the image to `postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`, exactly as `compose.yaml` pins it, and restart that resource. Its persistent volume stays.
+     - **Check**, with `<superuser>` the resource's superuser and `<database>` staging's database:
+       - `sudo docker inspect --format '{{.Config.Image}}' <container>` shows the pinned reference.
+       - In the container, `psql -U <superuser> -d <database> -X -At -c 'show server_version_num'` prints `180007`.
+       - In the same database, `select datcollversion, pg_database_collation_actual_version(oid) from pg_database where datname = current_database()` prints `2.41|2.41`.
+       - Then read the marker of ENV-04, `\dx` showing `pg_trgm`, and `show timezone` showing `UTC`, as before the update.
+     - **No dump and restore** is needed within 18 (PostgreSQL 18.7's release notes, https://www.postgresql.org/docs/release/18.7/). Their advice to reindex concerns existing indexes, and staging holds no application table.
+     - **Rollback:** the recorded image again, and a restart. The data directory's format is the same within 18.
+     - **Production** is phase C's. There the operator checks that it runs this pinned image itself. If it runs another image, a switch to the pinned one is not a minor update, because the cluster is already initialized. It is a stop for the Owner: re-initializing the empty cluster needs his approval of that exact operation (PRODUCTION_DATA_SAFETY section 1).
 2. Part A below; A.1 and A.2 are already recorded and are not repeated.
 3. Parts B to E, for staging.
 4. **Item 4, staging's separation (ENV-02)**, as far as it exists before the first deployment:
@@ -211,7 +231,6 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 5. Report to the Owner, with nothing that identifies the server:
    - the results of step 1;
    - E.1 to E.9;
-   - "R-TGT-01 closed, yes or no";
    - "separation as far as it exists, yes or no".
 
    Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141.
@@ -226,9 +245,14 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 
 **B. The materials, on the operator's machine**
 
-1. The gate credential: a random password of at least 24 characters in the password manager; its hash by `htpasswd -nB -C 12 <user>`, which asks for the password and keeps it out of the shell's history.
+1. The gate credential: a random password of at least 24 characters in the password manager; its hash by `htpasswd -nB -C 12 <user>`, which asks for the password and keeps it out of the shell's history. Where only the server has `htpasswd` (step 1, item 2), the operator runs this command there. Where neither has it, the operator runs it on the server in a one-shot container without a network, pinned by digest like every image of the project (D-150):
+   - `sudo docker image inspect httpd:2.4-alpine@sha256:32bd0639bcc4917ef1fd9363a1d9dd2dd9c498565118b062a10d51e43a5c3a24 > /dev/null 2>&1 && echo present`, recorded first;
+   - then `sudo docker run --rm -it --network none httpd:2.4-alpine@sha256:32bd0639bcc4917ef1fd9363a1d9dd2dd9c498565118b062a10d51e43a5c3a24 htpasswd -nB -C 12 <user>`;
+   - then `sudo docker image rm` of that reference, only if it was not present before.
+
+   The password typed there reaches only that container, and the proxy receives it at every sign-in anyway.
 2. The origin-pull certificate. Cloudflare takes a client leaf certificate and refuses a root CA. A self-signed certificate made by `openssl req -x509` is a CA (`CA:TRUE`), so it is never used.
-   - Run `bash scripts/operations/ingress/origin-pull-certificate.sh make <new empty folder>`, with OpenSSL 3, from a copy of the repository on the operator's machine. It writes the following, then deletes the CA's private key:
+   - Run `bash scripts/operations/ingress/origin-pull-certificate.sh make <new empty folder>`, with OpenSSL 3, from a copy of the repository on the operator's machine. Git Bash on Windows, with its OpenSSL 3.5, serves: on 29 November 2026 the host session ran `make` and `check` there on disposable synthetic material, and both ended `ORIGIN PULL CERTIFICATE OK` (recorded in D-150). It writes the following, then deletes the CA's private key:
      - `ca.pem`, a dedicated trust CA: `CA:TRUE` with path length 0, key usage `keyCertSign` and `cRLSign`, 760 days;
      - `leaf.pem`, the client leaf: `CA:FALSE`, key usage `digitalSignature`, extended key usage `clientAuth`, issued by `ca.pem`, 730 days;
      - `leaf.key`, the leaf's key.
@@ -240,7 +264,7 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
    - common: `<PROXY_CERT_DIR>`, and the ranges in place of the whole list `["<CLOUDFLARE_PUBLISHED_RANGES>"]`, brackets included, so that `sourceRange` is one flat list of strings;
    - staging: `<STAGING_HOSTNAME>`, `<STAGING_GATE_USER>:<STAGING_GATE_BCRYPT_HASH>`, and `<COOLIFY_STAGING_HTTPS_SERVICE>`: the name of staging's HTTPS service in the application's labels in Coolify, or `bantukasir-staging-pending` while the application has no labels yet;
    - production, only in part G.
-5. Each filled copy passes three checks. A file that the proxy cannot read stops its whole file provider at the proxy's next restart, the other service's files and `bantukasir-tls.yaml` included, so no file is moved in without them:
+5. Each filled copy passes three checks. A file that the proxy cannot read stops its whole file provider at the proxy's next restart, the other service's files and `bantukasir-tls.yaml` included, so no file is moved in without them. Where the operator's machine has no `python3`, the checks run on the server with `sudo`, before D.3, on the copies of D.2 in `/root/bantukasir-ingress/` (D-150). A later edit of a file (F.1, G.2, I.2) is put there as `<f>.new` and checked; only then is it renamed over the kept copy. Where neither machine has `python3`, it is a stop for the Owner, and no check is skipped:
    - `python3 -m json.tool <file> > /dev/null` succeeds;
    - `grep -c '<' <file>` prints `0`: no placeholder is left;
    - every list is a non-empty list of strings, as in the template. This prints `structure ok`:

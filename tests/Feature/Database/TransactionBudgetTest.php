@@ -9,8 +9,9 @@ use Tests\Harness\DatabaseTestCase;
 use Throwable;
 
 /**
- * How the time limits of TECHNICAL_RULES section 9 are enforced on PostgreSQL
- * 18.6 (AC-004-08; config/database.php, ENVIRONMENTS ENV-31), with short
+ * How the time limits of TECHNICAL_RULES section 9 are enforced on the pinned
+ * PostgreSQL, 18.6 by TASK-004 and 18.7 since D-150 (AC-004-08;
+ * config/database.php, ENVIRONMENTS ENV-31), with short
  * values so that each limit is reached within the test; the runtime role's
  * own values are SetupTest's.
  *
