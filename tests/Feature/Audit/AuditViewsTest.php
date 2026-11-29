@@ -348,7 +348,7 @@ final class AuditViewsTest extends DatabaseTestCase
 
         foreach (['PRODUCT_EDIT', 'ADJUSTMENT_CONFIRM', 'CASH_SESSION_CLOSE', 'REVERSAL_CONFIRM'] as $action) {
             $page = $this->get(self::ACTIVITY.'?'.self::ON_DAY.'&action='.$action)->assertOk();
-            $this->assertPageChannel($page, 'owner', $this->secrets(), strtolower($action));
+            $this->assertPageChannel($page, 'owner', $this->secrets(), 'changes');
             $rows = $this->rowsIn($this->propsOf($page), 'events');
             $this->assertCount(1, $rows, $action);
             $owner[$action] = self::shortChanges($rows[0]['changes'] ?? null);

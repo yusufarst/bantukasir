@@ -109,7 +109,8 @@ final class TraceabilityCoverageTest extends TestCase
 
             $requirements++;
 
-            if (array_intersect(self::identifiers('/\b'.self::SUITE.'\b/', $row[3] ?? ''), array_keys($integrated)) === []) {
+            // The final point's cell exists, so the suites' cell before it does too.
+            if (array_intersect(self::identifiers('/\b'.self::SUITE.'\b/', $row[3]), array_keys($integrated)) === []) {
                 $unaccepted[] = $row[0];
             }
         }

@@ -42,14 +42,26 @@
 | Check | Where | Date and time (WIB) | Duration | Result |
 | --- | --- | --- | --- | --- |
 | The command contract and the image checks on the candidate | CI run 46291686624 on `33a1b2e` | 30 Nov 2026 00:48 | 31 min 16 s (Command contract) | `PASS` |
-| The fast checks on this branch | — | — | — | `NOT_RUN`: the checkpoint's fast run, section 12 |
-| `TraceabilityCoverageTest`, the new AUDIT01 test, the two changed files | — | — | — | `NOT_RUN` locally: no PHP outside the containers on this machine (D-108); the fast run is their first run |
+| Publication guard, preview of the working tree | Local, before checkpoint 1 | 30 Nov 2026 01:41 | under 1 min | `PASS`, no candidate |
+| Publication guard on checkpoint 1 | Local, `fe50d05` | 30 Nov 2026 01:42 | under 1 min | `PASS`, no candidate |
+| Fast run 1: `composer validate`, `lint`, `test:unit` (with `TraceabilityCoverageTest`), `npm run lint`, `typecheck`, `test:unit`, and the targeted files `ProductPhotoTest`, `ChangeBusinessProfileTest` | CI run 46296737856 on `fe50d05` | 30 Nov 2026 01:42 | 8 min 32 s | `PASS` |
+| Fast run 1: `composer analyse` | Same | Same | Same | `FAIL`, F-1 |
+| Fast run 1: the targeted `AuditViewsTest` | Same | Same | Same | `FAIL`, F-2: 7 of 8 passed |
+| Fast run 2, the one targeted retest of F-1 and F-2 | — | — | — | `NOT_RUN` |
+| Locally, PHP | — | — | — | `NOT_RUN`: no PHP outside the containers on this machine (D-108) |
 | The whole contract and the image checks on the pull request's final head | — | — | — | `NOT_RUN`, until the pull request (CE-44) |
 | Only `docs/` and `tests/` changed against the candidate | Local, `git diff --stat 33a1b2e HEAD` | — | — | To be recorded on the checkpoint's head |
 
+### 4.1 Findings of the fast runs
+
+| ID | Failure, as CI reported it | Cause | Fix |
+| --- | --- | --- | --- |
+| F-1 | PHPStan, `TraceabilityCoverageTest.php` line 112: "Offset 3 on non-empty-list<string> on left side of ?? always exists and is not nullable" (`nullCoalesce.offset`) | After the check of the final point's cell, PHPStan knows the row's earlier cells exist | Checkpoint 2: the suites' cell read without `??` |
+| F-2 | `AuditViewsTest::test_more_action_codes_…`: "audit/Activity is not a page that owner may open (Allowlists::PAGES)" | The channel check's fourth argument is a state of the page's allowlist; the test passed the action's name | Checkpoint 2: the state `changes`, as the test of "Perubahan" uses |
+
 ## 5. TRACEABILITY against the evidence (scope item 5, AC-044-03)
 
-The checks of `TraceabilityCoverageTest`, which read ACCEPTANCE_SUITES section 3 and TRACEABILITY sections 2, 3, 6 and 9.1 at each run, so that a later change of either is checked again:
+The checks of `TraceabilityCoverageTest`, which read ACCEPTANCE_SUITES section 3 and TRACEABILITY sections 2, 3, 6 and 9.1 at each run, so that a later change of either is checked again; `PASS` in `composer test:unit` of fast run 1 (CI run 46296737856):
 
 | Check | Expected | Found while building |
 | --- | --- | --- |
@@ -127,7 +139,7 @@ The report: the tag, the digest, the release run's number, the Owner's decisions
 | --- | --- |
 | AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | `BLOCKED`: `PASS` in CI on the candidate; the staging part of AUTH02 and SEC01 waits for section 9, and the cases this Task adds for the fast run and the final head |
 | AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `BLOCKED` on the Owner: C-01, C-02 and C-05 are departures that need a fix Task or his acceptance (section 12, Q-2) |
-| AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | Built (section 5); `NOT_RUN` until the fast run; no S1 or S2 (section 6) |
+| AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5); no S1 or S2 (section 6) |
 | AC-044-04 The candidate, its tag and its digest recorded | The candidate recorded; the tag and the digest `BLOCKED` on steps 1 and 2 of section 9 |
 
 ## 11. Definition of Done
