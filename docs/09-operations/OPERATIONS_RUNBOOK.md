@@ -193,6 +193,7 @@ ENVIRONMENTS ENV-23, ENV-24 and section 9.1. The operator runs it; no agent reac
 - Every step that makes, reads or types a credential or a key runs with every agent session closed. Those steps are B.1, B.2 to C.2, and each sign-in to Coolify, Cloudflare, the backup store or the heartbeat monitor. The sessions to close are the executor's host session and its watcher, any other session of the Claude app, and any browser extension through which an agent acts.
 - Those commands run in a terminal outside the Claude app, and the dashboards in a browser profile with no agent extension.
 - A new private key gets a passphrase and is kept outside the project's folders.
+- Phase A of 29 November 2026 ran these steps with agent sessions open. The Owner accepted that exception afterwards as R-TGT-02 (ENVIRONMENTS section 17.1; D-153). It covers no later step: these rules bind every later run of this runbook, and the rule of no AI agent while a recovery key or decrypted data are present (ENVIRONMENTS section 17.2) has no exception.
 
 Only the sanitized results go to the Owner: status codes, yes or no, dates. Hostnames, the server's address, the hash, the key and the service's name stay on the server and in the operator's private record.
 
@@ -239,7 +240,7 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
    - B.5's checks run on the server, which has `python3`, before D.3.
 4. **Item 4, staging's separation (ENV-02)**, as far as it exists before the first deployment:
    - staging's database is not production's;
-   - staging's bucket is not production's;
+   - staging's bucket is not production's, compared in phase C once production's bucket is created (D-153);
    - staging's hostname is not production's.
 
    Staging's file volume, application key, secrets and recovery key pair are made at its first deployment (TASK-044, RB-14 part F, BKP-20), and AC-045-02 proves them by fingerprint (ENVIRONMENTS section 17, phase A, D-147).
@@ -248,7 +249,7 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
    - E.1 to E.9;
    - "separation as far as it exists, yes or no".
 
-   Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141.
+   Gate TARGET-STAGING is recorded from that report by an `ops/` pull request that the Owner merges. Recording it does not end the HOLD of D-141. The report of 29 November 2026 is recorded by D-153.
 
 **A. Before, read only (once)**
 
