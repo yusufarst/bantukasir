@@ -195,7 +195,7 @@ docker rmi "$rebuild" >/dev/null 2>&1
 section 'What the image holds'
 contents="$(docker run --rm "$image" bash -c '
     cd /var/www/html
-    for path in tests node_modules .env .env.example .git .github docs scripts phpunit.xml phpstan.neon package.json resources/js resources/css public/hot database/factories database/seeders database/setup/local.sh database/setup/selftest.sh database/setup/state.sql compose.yaml docker; do
+    for path in tests node_modules .env .env.example .git .github docs scripts phpunit.xml phpstan.neon package.json resources/js resources/css public/hot database/factories database/seeders database/setup/local.sh database/setup/selftest.sh database/setup/state.sql database/setup/verify.sql compose.yaml docker; do
         [ ! -e "$path" ] || echo "present $path"
     done
     for program in composer gitleaks node npm gcc cc make git; do
@@ -316,6 +316,25 @@ expect_ok 'the setup script of ENV-30 creates the database and its roles, with t
     -e BANTUKASIR_SETUP_MIGRATION_PASSWORD="$migration_password" -e BANTUKASIR_SETUP_RUNTIME_PASSWORD="$runtime_password" -e BANTUKASIR_SETUP_BACKUP_PASSWORD="$backup_password" \
     "$postgres_image" psql -X -v ON_ERROR_STOP=1 -d postgres -f /setup/setup.sql
 
+# verify_setup <psql arguments...>: the read-only check of D-152 on that database,
+# as the operator runs it on a real environment, in read-only transactions.
+verify_setup() {
+    docker run --rm --network "$network" -v "$root/database/setup:/setup:ro" \
+        -e PGHOST="$database" -e PGUSER=postgres -e PGPASSWORD="$superuser_password" \
+        -e PGOPTIONS='-c default_transaction_read_only=on' \
+        "$postgres_image" psql -X -At -v ON_ERROR_STOP=1 -v db="$database_name" "$@" -d postgres -f /setup/verify.sql
+}
+# verify_setup_names <check> <psql arguments...>: the check fails and names <check>.
+verify_setup_names() {
+    local check="$1" output
+    shift
+    if output="$(verify_setup "$@" 2>&1)"; then return 1; fi
+    printf '%s\n' "$output" | grep -Eq "^BANTUKASIR SETUP STATE MISMATCH .*\\b${check}\\b"
+}
+expect 'the read-only setup check of D-152 finds the state of setup.sql before the migrations' \
+    'BANTUKASIR SETUP STATE OK' "$(verify_setup -v marker=staging -v stage=empty 2>&1)"
+expect_ok 'the read-only setup check refuses another marker, naming it' verify_setup_names marker -v marker=production -v stage=empty
+
 # wait_for_web <container>: until the public listener answers anything.
 wait_for_web() {
     local answer
@@ -402,6 +421,9 @@ expect 'the job ran the preflight, the migrations and the verification in that o
     "$(grep -oE 'JOB_STEP (preflight|migrations|verification)|PREFLIGHT_PASSED|Privilege check passed|JOB_PASSED' "$work/job-output" | paste -sd'|' -)"
 expect_ok 'the job says nothing secret' no_secret_in "$work/job-output"
 expect_ok 'the migrations table now exists' test -n "$(migrations_table)"
+expect 'the read-only setup check finds the state of setup.sql with the migrations applied' \
+    'BANTUKASIR SETUP STATE OK' "$(verify_setup -v marker=staging -v stage=any 2>&1)"
+expect_ok 'the read-only setup check refuses a migrated database as empty, naming it' verify_setup_names empty_before_migrations -v marker=staging -v stage=empty
 expect_refused 'the first installation is refused once the migrations ran' job --environment=staging --migrations=none --backup-schedule-paused --first-installation
 expect_ok 'the job with nothing pending and an empty list passes' job --environment=staging --migrations=none --backup-schedule-paused
 

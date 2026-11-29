@@ -28,6 +28,7 @@ tests
 database/setup/local.sh
 database/setup/selftest.sh
 database/setup/state.sql
+database/setup/verify.sql
 coverage
 playwright-report
 test-results

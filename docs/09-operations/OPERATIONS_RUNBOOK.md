@@ -200,28 +200,43 @@ Placeholders below: `<STAGING>` and `<PRODUCTION>` are the hostnames, `<ORIGIN>`
 
 **Phase A in one session (gate TARGET-STAGING; D-147).** The operator closes phase A of ENVIRONMENTS section 17 in this order, in one session, and sends the Owner one sanitized report. It reuses every result already recorded in ENVIRONMENTS section 17.1 and repeats none of them.
 
-1. Before anything is installed, record in the private record, with only the sanitized result reported:
+1. Before anything is installed, record in the private record, with only the sanitized result reported. The Owner's checks of 29 November 2026 are recorded in ENVIRONMENTS section 17.1 and are not repeated (D-152):
+   - item 2 in full;
+   - item 3's names of the certificate;
+   - the memory figures of item 1;
+   - staging's image `postgres:18.6-trixie`;
+   - `python3` present and `htpasswd` absent on the server.
+
+   What step 1 still holds:
    - **R-TGT-01:** no step. By the Owner's decision it is carried as his accepted risk, and no historical credential is identified, inspected or rotated (D-151; ENVIRONMENTS section 17.1). A concrete sign of misuse met during phase A, such as an unknown sign-in, an unknown authorized key or a certificate the operator did not issue, is RB-05 and a stop for the Owner, and the session ends there.
-   - **Item 2:** Coolify's version, from its dashboard; the operating system's release (`cat /etc/os-release`), a long-term-support release that Coolify supports; that the upgrade timer installs security updates (`systemctl cat apt-daily-upgrade.timer` and the unattended-upgrades origins, or the distribution's equivalent); and the personal account with `sudo` that the operator signs in with. Also whether `python3` and `htpasswd` are on the server (`command -v python3 htpasswd`), for parts B.1 and B.5.
-   - **Item 1:** that the available memory of 14,279 MiB was read with the other services running as usual (`free -m` again, if unsure); the region and the provider.
-   - **Item 3:** that the origin certificate names exactly the two hostnames: `openssl x509 -in <origin certificate> -noout -ext subjectAltName`.
+   - **Item 1:** "the available memory of 14,289 MiB was read with the other services running as usual, yes or no", and "the region and the provider are in the private record, yes or no".
    - **Item 9:** the free-tier record of ENVIRONMENTS section 15, read again against the providers' current terms.
-   - **Item 5 for staging:** that staging's database, roles and marker were created by the reviewed script of ENV-30, `database/setup/setup.sql`, with the role names and passwords given at run time. If they were created another way, it is a stop for the Owner: recreating staging's empty database by that script is a destructive operation that needs his approval of that exact operation. The privilege test of DB01 on the target is TASK-045's (its scope item 2).
-   - **Item 5, staging's minor update to 18.7** (question 39 answered B; ENVIRONMENTS section 17.1, TD-TGT-01; D-150), once the pull request of D-150 has passed CI on its final head:
-     - **Timing.** Until that pull request is merged, staging runs ahead of `develop`'s pin. That gap is allowed because staging receives no deployment before TASK-044, which starts only after the merge.
-     - **Precondition.** In Coolify, record the current image of staging's PostgreSQL resource in the private record. It must be `postgres:18.6-trixie`, the same Debian trixie family with glibc 2.41. Any other image is a stop for the Owner, because a change of family is not a minor update.
+   - **Item 5 for staging, the setup's provenance, by the read-only check of D-152.** That the commands that made staging's database were `database/setup/setup.sql`'s cannot be shown after the fact. `database/setup/verify.sql` shows instead that the database is in the state that script makes. It only reads the catalogs, takes no role name, and prints no name.
+     1. On the server, fetch the file from the merge commit of D-152's pull request on `develop`, which GitHub's commit list names: `curl -fsSL -o ~/bantukasir-verify.sql https://raw.githubusercontent.com/yusufarst/bantukasir/<commit>/database/setup/verify.sql`. A commit's identifier fixes its content.
+     2. Run it, with `<container>` staging's PostgreSQL container, `<superuser>` its superuser and `<database>` staging's database: `sudo docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' <container> psql -X -At -v ON_ERROR_STOP=1 -v db=<database> -v marker=staging -v stage=empty -U <superuser> -d postgres -f - < ~/bantukasir-verify.sql`. Its sessions are read-only transactions, so it cannot change anything even by mistake.
+     3. `BANTUKASIR SETUP STATE OK`: item 5's provenance is met.
+     4. `BANTUKASIR SETUP STATE MISMATCH` followed by the names of checks, or any other output: a stop for the Owner, and nothing has changed. Report only those check names, which identify nothing.
+        - The Owner may then approve that exact operation: running `database/setup/setup.sql` once on staging. It never drops, truncates, deletes or renames anything, and it refuses before any change what it cannot bring to its state. It is given the roles' existing passwords from the private record, so no credential is rotated; a password that the private record does not hold is a stop of its own.
+        - Recreating the database is destructive, and is considered only if that run refuses. It needs his approval of that exact operation.
+
+     The privilege test of DB01 on the target is TASK-045's (its scope item 2).
+   - **Item 5, staging's minor update to 18.7** (question 39 answered B; ENVIRONMENTS section 17.1, TD-TGT-01; D-150), after the read-only check passed:
+     - **Precondition.** Met: staging's image is recorded as `postgres:18.6-trixie`, the same Debian trixie family with glibc 2.41. Coolify's image field shows the current value when it is changed; any other value there is a stop for the Owner, because a change of family is not a minor update.
      - **Backup.** RB-13 updates PostgreSQL after a backup. Staging holds only the roles and the marker that `database/setup/setup.sql` made, and no backup of it exists before TASK-045, so the recorded image is its rollback instead.
      - **Update.** Set the image to `postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`, exactly as `compose.yaml` pins it, and restart that resource. Its persistent volume stays.
      - **Check**, with `<superuser>` the resource's superuser and `<database>` staging's database:
        - `sudo docker inspect --format '{{.Config.Image}}' <container>` shows the pinned reference.
        - In the container, `psql -U <superuser> -d <database> -X -At -c 'show server_version_num'` prints `180007`.
        - In the same database, `select datcollversion, pg_database_collation_actual_version(oid) from pg_database where datname = current_database()` prints `2.41|2.41`.
-       - Then read the marker of ENV-04, `\dx` showing `pg_trgm`, and `show timezone` showing `UTC`, as before the update.
+       - Then the read-only check of D-152 again, with the same command: it prints `BANTUKASIR SETUP STATE OK`, so the marker, the roles, `pg_trgm` and the time zone are as before the update.
      - **No dump and restore** is needed within 18 (PostgreSQL 18.7's release notes, https://www.postgresql.org/docs/release/18.7/). Their advice to reindex concerns existing indexes, and staging holds no application table.
      - **Rollback:** the recorded image again, and a restart. The data directory's format is the same within 18.
      - **Production** is phase C's. There the operator checks that it runs this pinned image itself. If it runs another image, a switch to the pinned one is not a minor update, because the cluster is already initialized. It is a stop for the Owner: re-initializing the empty cluster needs his approval of that exact operation (PRODUCTION_DATA_SAFETY section 1).
-2. Part A below; A.1 and A.2 are already recorded and are not repeated.
-3. Parts B to E, for staging.
+2. Part A below, from A.3; A.1 and A.2 are already recorded and are not repeated.
+3. Parts B to E, for staging, with every agent session closed (the opening of this runbook).
+   - B.1 runs on the server, with the pinned one-shot container that B.1 names, because neither machine has `htpasswd`.
+   - B.2 runs in Git Bash on the operator's machine (D-150).
+   - B.5's checks run on the server, which has `python3`, before D.3.
 4. **Item 4, staging's separation (ENV-02)**, as far as it exists before the first deployment:
    - staging's database is not production's;
    - staging's bucket is not production's;
