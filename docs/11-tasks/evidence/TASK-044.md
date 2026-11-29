@@ -47,7 +47,9 @@
 | Fast run 1: `composer validate`, `lint`, `test:unit` (with `TraceabilityCoverageTest`), `npm run lint`, `typecheck`, `test:unit`, and the targeted files `ProductPhotoTest`, `ChangeBusinessProfileTest` | CI run 46296737856 on `fe50d05` | 30 Nov 2026 01:42 | 8 min 32 s | `PASS` |
 | Fast run 1: `composer analyse` | Same | Same | Same | `FAIL`, F-1 |
 | Fast run 1: the targeted `AuditViewsTest` | Same | Same | Same | `FAIL`, F-2: 7 of 8 passed |
-| Fast run 2, the one targeted retest of F-1 and F-2 | — | — | — | `NOT_RUN` |
+| Fast run 2, the one targeted retest of F-1 and F-2: every check but the targeted `AuditViewsTest` | CI run 46297909233 on `e1a94144` | 30 Nov 2026 01:54 | 7 min 42 s | `PASS`: F-1 and F-2 cured |
+| Fast run 2: the targeted `AuditViewsTest` | Same | Same | Same | `FAIL`, F-3, a new cause behind F-2: 7 of 8 passed |
+| Fast run 3, the one targeted retest of F-3 | — | — | — | `NOT_RUN` |
 | Locally, PHP | — | — | — | `NOT_RUN`: no PHP outside the containers on this machine (D-108) |
 | The whole contract and the image checks on the pull request's final head | — | — | — | `NOT_RUN`, until the pull request (CE-44) |
 | Only `docs/` and `tests/` changed against the candidate | Local, `git diff --stat 33a1b2e HEAD` | — | — | To be recorded on the checkpoint's head |
@@ -58,6 +60,7 @@
 | --- | --- | --- | --- |
 | F-1 | PHPStan, `TraceabilityCoverageTest.php` line 112: "Offset 3 on non-empty-list<string> on left side of ?? always exists and is not nullable" (`nullCoalesce.offset`) | After the check of the final point's cell, PHPStan knows the row's earlier cells exist | Checkpoint 2: the suites' cell read without `??` |
 | F-2 | `AuditViewsTest::test_more_action_codes_…`: "audit/Activity is not a page that owner may open (Allowlists::PAGES)" | The channel check's fourth argument is a state of the page's allowlist; the test passed the action's name | Checkpoint 2: the state `changes`, as the test of "Perubahan" uses |
+| F-3 | Same test: "The props of audit/Activity for owner (SEC-CH-01). Failed asserting that two arrays are identical", the paths from `events.rows.*.changes.*.columns.*` on missing | The state `changes` is the full shape of a page holding every kind of row; a page filtered to one action holds only some of those kinds. F-2's assertion had stopped the test before it | Checkpoint 3: these pages read only their rows; the channel stays proven by the test of "Perubahan" |
 
 ## 5. TRACEABILITY against the evidence (scope item 5, AC-044-03)
 
