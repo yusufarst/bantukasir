@@ -20,7 +20,7 @@ The previous version is that of #73.
 
 **TASK-052 is `DONE`** (D-156; `d8c10ac`): it corrected C-01, C-02, C-03 and C-05 ([evidence](../11-tasks/evidence/TASK-052.md)), and OPEN_ITEMS T-48 is resolved, RC-10 unchanged.
 
-**TASK-044 in flight**, stopped with `OWNER_DECISION` before its review, in the main working tree ([evidence](../11-tasks/evidence/TASK-044.md) section 14). Its branch `task/TASK-044-integrated-verification`, from `33a1b2e`, has `develop` at `d8c10ac` merged in (`1835db0`, EXC-36), every earlier commit kept; it has no pull request yet.
+**TASK-044 in flight**, stopped with `OWNER_DECISION` before its review, in the main working tree ([evidence](../11-tasks/evidence/TASK-044.md) section 14). Its branch `task/TASK-044-integrated-verification`, from `33a1b2e`, has `develop` at `d8c10ac` merged in (`1835db0`, EXC-36), every earlier commit kept. It is pushed to `810eaf2`, where fast run 4 is green (run 46390564630), with one local commit after it that records the stop; it has no pull request yet.
 - The corrected candidate is `d8c10ac316b09f23151686e130ad9f7ace7efbb9`. Its run 46382397058 is green on all eight jobs, with UX01, UX02's automated part and every suite TASK-052 touches among them (350 browser tests). That run replaces run 46291686624 of `33a1b2e` (TS-32).
 - AC-044-02 is `PASS` in CI on the corrected candidate. The release notes are rewritten for `d8c10ac`.
 - Nothing is `FINAL_PASS`: the tag, the digest and the staging part are still to come.

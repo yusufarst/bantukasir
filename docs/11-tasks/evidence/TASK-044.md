@@ -45,7 +45,7 @@
 | Check | Where | Date and time (WIB) | Duration | Result |
 | --- | --- | --- | --- | --- |
 | The command contract and the image checks on the first draft's candidate | CI run 46291686624 on `33a1b2e` | 30 Nov 2026 00:48 | 31 min 16 s (Command contract) | `PASS`; superseded by run 46382397058 for every suite (TS-32, section 2) |
-| The command contract and the image checks on the corrected candidate: `composer validate`, `lint`, `analyse`, `test:unit` (1002), `test:race` (144); `npm run lint`, `typecheck`, `test:unit` (675), `build`, `test:e2e` (350 passed: UX01, UX02's automated part, L10N01's browser checks, RET02, OPEN01 and every other browser test); PostgreSQL (1/4) to (4/4); Image checks; Migration rehearsal; Restore rehearsal | CI run 46382397058 on `d8c10ac` | 30 Nov 2026 15:31 | 30 min 30 s (Command contract); Image checks 5 min 52 s | `PASS` |
+| The command contract and the image checks on the corrected candidate: `composer validate`, `lint`, `analyse`, `test:unit` (1002), `test:race` (144); `npm run lint`, `typecheck`, `test:unit` (675), `build`, `test:e2e` (350 passed: UX01, UX02's automated part, L10N01's browser checks, RET02, OPEN01 and every other browser test); PostgreSQL (1/4) to (4/4) (394, 141, 214 and 310 tests); Image checks; Migration rehearsal; Restore rehearsal | CI run 46382397058 on `d8c10ac` | 30 Nov 2026 15:31 | 30 min 30 s (Command contract); Image checks 5 min 52 s | `PASS` |
 | TASK-052's pull request's final head, the same jobs | CI run 46377991477 on `bda4b99` | 30 Nov 2026 14:59 | 29 min 54 s (the run) | `PASS` |
 | Publication guard, preview of the working tree | Local, before checkpoint 1 | 30 Nov 2026 01:41 | under 1 min | `PASS`, no candidate |
 | Publication guard on checkpoint 1 | Local, `fe50d05` | 30 Nov 2026 01:42 | under 1 min | `PASS`, no candidate |
@@ -61,7 +61,8 @@
 | The merge of `develop` (EXC-36): two conflicts, DECISIONS and OPEN_ITEMS, resolved to `develop`'s text; afterwards both files equal `develop`'s | Local, `git diff origin/develop` of the two files before `1835db0` | 30 Nov 2026 16:11 | under 1 min | `PASS`: no difference |
 | Only `docs/` and `tests/` changed against the corrected candidate | Local, `git diff --stat origin/develop` (`d8c10ac`) on the working tree of the resume's checkpoint | 30 Nov 2026 16:18 | under 1 min | `PASS`: 10 files, 6 under `docs/`, 4 under `tests/` |
 | Publication guard, preview of the working tree of the resume's checkpoint | Local | 30 Nov 2026 16:18 | under 1 min | `GUARD PREVIEW PASS`, no candidate |
-| Fast run 4, on the merged head: every check of the fast run, `TraceabilityCoverageTest` against D-156's TRACEABILITY and the targeted `AuditViewsTest`, `ProductPhotoTest` and `ChangeBusinessProfileTest` with TASK-052's channel allowlists | CI, on the resume's checkpoint | — | — | `NOT_RUN` at this record's commit; its result is recorded in the stop's commit |
+| Fast run 4, on the merged head: every check of the fast run, `TraceabilityCoverageTest` against D-156's TRACEABILITY and the targeted `AuditViewsTest`, `ProductPhotoTest` and `ChangeBusinessProfileTest` with TASK-052's channel allowlists | CI run 46390564630 on `810eaf2`, the resume's checkpoint | 30 Nov 2026 16:26 | 9 min 33 s | `PASS`: every step; four fast runs of ten |
+| Publication guard on the resume's checkpoint | Local, `810eaf2`, 4 commits | 30 Nov 2026 16:19 to 16:25 | about 6 min | `GUARD PASS`, no candidate |
 
 ### 4.1 Findings of the fast runs
 
@@ -151,7 +152,7 @@ The report: the tag, the digest, the release run's number, the Owner's decisions
 | --- | --- |
 | AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | `BLOCKED`: `PASS` in CI on the corrected candidate (run 46382397058); the staging part of AUTH02 and SEC01 waits for section 9, and the cases this Task adds for the fast run and the final head |
 | AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `PASS` in CI on the corrected candidate (run 46382397058, section 8): C-01, C-02, C-03 and C-05 removed by TASK-052 (D-156), and nothing outside V1 active. Its `FINAL_PASS` is recorded with UX01's at this Task's close, on the pull request's final head (TS-30) |
-| AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5), to be confirmed on the merged head by fast run 4 (section 14); no S1 or S2 (section 6) |
+| AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5) and on the merged head in fast run 4 (run 46390564630, against D-156's TRACEABILITY); no S1 or S2 (section 6) |
 | AC-044-04 The candidate, its tag and its digest recorded | The corrected candidate `d8c10ac` recorded; the tag needs the Owner's new authorization on it (D-156), and the tag and the digest are `BLOCKED` on steps 1 and 2 of section 9 |
 
 ## 11. Definition of Done
@@ -227,7 +228,7 @@ The Owner chose the first route of section 13 (D-156): one corrective Task, TASK
 | 7: UX01, UX02 and every suite TASK-052 touches, on the corrected candidate (TS-32) | `PASS` in run 46382397058 on `d8c10ac` (sections 4, 7, 8); every result of `33a1b2e` superseded |
 | 7: the corrected candidate and its release notes | Section 1; the release notes rewritten for `d8c10ac` |
 | AC-044-02 | `PASS` in CI on the corrected candidate (section 10) |
-| This branch on the merged head | Fast run 4, on the checkpoint that carries this record (section 4) |
+| This branch on the merged head | Fast run 4, CI run 46390564630 on `810eaf2`: `PASS` (section 4) |
 
 **The stop.** Every remaining step needs the Owner's authorization or the operator's evidence, which his note makes a stop condition. The Task stops with `OWNER_DECISION` before its review, with nothing marked `FINAL_PASS`. Its open questions, in order:
 
@@ -236,3 +237,5 @@ The Owner chose the first route of section 13 (D-156): one corrective Task, TASK
 - **The operator's steps 4 to 6** of section 9, with the backup window kept clear, then his report without any address, hostname or credential.
 
 When the report is in, the Task resumes. It records the report, the tag and the digest (AC-044-04) and the staging part of AUTH02 and SEC01 (AC-044-01). Then come its one review by `bk-reviewer-high` (CE-40), its record of `DONE` (CE-50) and its pull request, whose final head runs the whole command contract and the image checks.
+
+The stop is made with fast run 4 green on `810eaf2`, the pushed head. This record's commit changes only this evidence, is not pushed, and invalidates no check (CE-45).
