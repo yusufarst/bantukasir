@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 and D-092 the same day; approved by D-092; generated from [TASK_PLAN](TASK_PLAN.md) section 4, which prevails; TASK-051 and its two edges added by hand under D-137, 21 November 2026, by TASK-043 |
+| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 and D-092 the same day; approved by D-092; generated from [TASK_PLAN](TASK_PLAN.md) section 4, which prevails; TASK-051 and its two edges added by hand under D-137, 21 November 2026, by TASK-043; TASK-052, its three edges and its order edge to TASK-044 added by hand under D-156, 30 November 2026, by its `ops/` pull request |
 | Phase | P11 |
 | Related | [TASK_PLAN](TASK_PLAN.md), [EXECUTION_CONTEXT](EXECUTION_CONTEXT.md), [TRACEABILITY](TRACEABILITY.md) |
 
@@ -80,6 +80,7 @@ flowchart TD
   subgraph P9["9 Verification"]
     T043["TASK-043<br/>Performance harness and provisional dataset"]
     T044["TASK-044<br/>Release candidate and integrated verification"]
+    T052["TASK-052<br/>UX01 corrections: the four departures of TASK-044"]
     T045["TASK-045<br/>Operations verification"]
     T046["TASK-046<br/>Device verification"]
     T047["TASK-047<br/>P7 change control, batch 2: device results"]
@@ -166,6 +167,10 @@ flowchart TD
   T043 --> T044
   T042 --> T051
   T051 --> T044
+  T034 --> T052
+  T035 --> T052
+  T037 --> T052
+  T052 -.->|"order of D-156"| T044
   T044 --> T045
   T044 --> T046
   T046 --> T047
@@ -214,10 +219,10 @@ flowchart TD
 | [TASK-031](tasks/TASK-031-documents-sales-lookup.md) | [TASK-030](tasks/TASK-030-session-close.md) | [TASK-033](tasks/TASK-033-refunds-core.md) | 20 | S |
 | [TASK-032](tasks/TASK-032-assisted-close-notes.md) | [TASK-011](tasks/TASK-011-user-management.md), [TASK-030](tasks/TASK-030-session-close.md) | [TASK-034](tasks/TASK-034-drawer-refunds.md), [TASK-041](tasks/TASK-041-owner-home-daily.md) | 20 | S |
 | [TASK-033](tasks/TASK-033-refunds-core.md) | [TASK-025](tasks/TASK-025-cost-correction.md), [TASK-028](tasks/TASK-028-checkout.md), [TASK-031](tasks/TASK-031-documents-sales-lookup.md) | [TASK-034](tasks/TASK-034-drawer-refunds.md) | 21 | S |
-| [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-032](tasks/TASK-032-assisted-close-notes.md), [TASK-033](tasks/TASK-033-refunds-core.md) | [TASK-035](tasks/TASK-035-onboarding.md), [TASK-036](tasks/TASK-036-reconciliation-repair.md), [TASK-040](tasks/TASK-040-finance-report.md) | 22 | S |
-| [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-026](tasks/TASK-026-reversal.md), [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-037](tasks/TASK-037-restore-tooling.md), [TASK-042](tasks/TASK-042-audit-views.md) | 23 | I |
+| [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-032](tasks/TASK-032-assisted-close-notes.md), [TASK-033](tasks/TASK-033-refunds-core.md) | [TASK-035](tasks/TASK-035-onboarding.md), [TASK-036](tasks/TASK-036-reconciliation-repair.md), [TASK-040](tasks/TASK-040-finance-report.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) | 22 | S |
+| [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-026](tasks/TASK-026-reversal.md), [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-037](tasks/TASK-037-restore-tooling.md), [TASK-042](tasks/TASK-042-audit-views.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) | 23 | I |
 | [TASK-036](tasks/TASK-036-reconciliation-repair.md) | [TASK-013](tasks/TASK-013-independent-backup.md), [TASK-020](tasks/TASK-020-barcode-correction.md), [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-039](tasks/TASK-039-system-status.md), [TASK-042](tasks/TASK-042-audit-views.md) | 23 | O |
-| [TASK-037](tasks/TASK-037-restore-tooling.md) | [TASK-013](tasks/TASK-013-independent-backup.md), [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-039](tasks/TASK-039-system-status.md) | 24 | O |
+| [TASK-037](tasks/TASK-037-restore-tooling.md) | [TASK-013](tasks/TASK-013-independent-backup.md), [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-039](tasks/TASK-039-system-status.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) | 24 | O |
 | [TASK-038](tasks/TASK-038-housekeeping.md) | [TASK-011](tasks/TASK-011-user-management.md), [TASK-018](tasks/TASK-018-photos-labels.md), [TASK-019](tasks/TASK-019-csv-import.md) | [TASK-043](tasks/TASK-043-performance-harness.md) | 13 | O |
 | [TASK-039](tasks/TASK-039-system-status.md) | [TASK-036](tasks/TASK-036-reconciliation-repair.md), [TASK-037](tasks/TASK-037-restore-tooling.md) | [TASK-041](tasks/TASK-041-owner-home-daily.md) | 25 | O |
 | [TASK-040](tasks/TASK-040-finance-report.md) | [TASK-025](tasks/TASK-025-cost-correction.md), [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-041](tasks/TASK-041-owner-home-daily.md) | 23 | R |
@@ -232,12 +237,13 @@ flowchart TD
 | [TASK-049](tasks/TASK-049-release-readiness.md) | [TASK-045](tasks/TASK-045-operations-verification.md), [TASK-047](tasks/TASK-047-p7-change-control-2.md), [TASK-048](tasks/TASK-048-performance-verification.md) | [TASK-050](tasks/TASK-050-production-pilot.md) | 31 | R |
 | [TASK-050](tasks/TASK-050-production-pilot.md) | [TASK-049](tasks/TASK-049-release-readiness.md) | — | 32 | R |
 | [TASK-051](tasks/TASK-051-audit-change-values.md) | [TASK-042](tasks/TASK-042-audit-views.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) | 25 | R |
+| [TASK-052](tasks/TASK-052-ux01-corrections.md) | [TASK-034](tasks/TASK-034-drawer-refunds.md), [TASK-035](tasks/TASK-035-onboarding.md), [TASK-037](tasks/TASK-037-restore-tooling.md) | — (TASK-044 waits for it by the order of D-156) | 25 | P |
 
 ## 4. Lanes and waves
 
 | Lane | Tasks |
 | --- | --- |
-| P — Platform trunk | [TASK-001](tasks/TASK-001-toolchain-ci.md), [TASK-003](tasks/TASK-003-kernel-localization.md), [TASK-004](tasks/TASK-004-database-foundation.md), [TASK-005](tasks/TASK-005-design-system.md), [TASK-006](tasks/TASK-006-authentication.md), [TASK-007](tasks/TASK-007-authorization-shell.md), [TASK-008](tasks/TASK-008-command-platform.md), [TASK-009](tasks/TASK-009-command-client.md), [TASK-010](tasks/TASK-010-bootstrap-profile-media.md), [TASK-011](tasks/TASK-011-user-management.md) |
+| P — Platform trunk | [TASK-001](tasks/TASK-001-toolchain-ci.md), [TASK-003](tasks/TASK-003-kernel-localization.md), [TASK-004](tasks/TASK-004-database-foundation.md), [TASK-005](tasks/TASK-005-design-system.md), [TASK-006](tasks/TASK-006-authentication.md), [TASK-007](tasks/TASK-007-authorization-shell.md), [TASK-008](tasks/TASK-008-command-platform.md), [TASK-009](tasks/TASK-009-command-client.md), [TASK-010](tasks/TASK-010-bootstrap-profile-media.md), [TASK-011](tasks/TASK-011-user-management.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | D — Documents and change control | [TASK-002](tasks/TASK-002-p7-change-control-1.md), [TASK-047](tasks/TASK-047-p7-change-control-2.md) |
 | O — Operations and delivery | [TASK-012](tasks/TASK-012-application-image.md), [TASK-013](tasks/TASK-013-independent-backup.md), [TASK-014](tasks/TASK-014-release-pipeline.md), [TASK-036](tasks/TASK-036-reconciliation-repair.md), [TASK-037](tasks/TASK-037-restore-tooling.md), [TASK-038](tasks/TASK-038-housekeeping.md), [TASK-039](tasks/TASK-039-system-status.md) |
 | C — Catalogue | [TASK-015](tasks/TASK-015-catalog-core.md), [TASK-016](tasks/TASK-016-barcodes.md), [TASK-017](tasks/TASK-017-catalog-pages.md), [TASK-018](tasks/TASK-018-photos-labels.md), [TASK-019](tasks/TASK-019-csv-import.md), [TASK-020](tasks/TASK-020-barcode-correction.md) |
@@ -272,7 +278,7 @@ flowchart TD
 | 22 | [TASK-034](tasks/TASK-034-drawer-refunds.md) |
 | 23 | [TASK-035](tasks/TASK-035-onboarding.md), [TASK-036](tasks/TASK-036-reconciliation-repair.md), [TASK-040](tasks/TASK-040-finance-report.md) |
 | 24 | [TASK-037](tasks/TASK-037-restore-tooling.md), [TASK-042](tasks/TASK-042-audit-views.md) |
-| 25 | [TASK-039](tasks/TASK-039-system-status.md), [TASK-051](tasks/TASK-051-audit-change-values.md) |
+| 25 | [TASK-039](tasks/TASK-039-system-status.md), [TASK-051](tasks/TASK-051-audit-change-values.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | 26 | [TASK-041](tasks/TASK-041-owner-home-daily.md) |
 | 27 | [TASK-043](tasks/TASK-043-performance-harness.md) |
 | 28 | [TASK-044](tasks/TASK-044-integrated-verification.md) |
@@ -288,16 +294,17 @@ A wave says when a Task may start. TASK-002 may start in wave 1, but it is merge
 - **By number of Tasks** (32 Tasks): TASK-001 → TASK-003 → TASK-004 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-011 → TASK-015 → TASK-016 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-033 → TASK-034 → TASK-035 → TASK-037 → TASK-039 → TASK-041 → TASK-043 → TASK-044 → TASK-046 → TASK-047 → TASK-049 → TASK-050.
 - **Weighted by size** (S 1, M 2, L 3, XL 4; total weight 92): TASK-001 → TASK-003 → TASK-004 → TASK-006 → TASK-007 → TASK-008 → TASK-010 → TASK-011 → TASK-015 → TASK-016 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-033 → TASK-034 → TASK-035 → TASK-037 → TASK-039 → TASK-041 → TASK-043 → TASK-044 → TASK-045 → TASK-049 → TASK-050.
 - **TASK-051** (D-137) lies off both paths: it may start in wave 25, after TASK-042, and TASK-044 still starts in wave 28, after TASK-043 and TASK-051; one executor runs it after TASK-043, by CE-10. Its own gate GATE-CC3 holds its `DONE` only.
+- **TASK-052** (D-156) lies off both paths by its dependencies, which allow it in wave 25. It runs while TASK-044, already started, is stopped and `BLOCKED`, and TASK-044 resumes after it. So in time it runs before TASK-044 resumes, by the order of D-156, which section 2 draws dashed.
 - **Gates on the way.** GATE-P11 before TASK-001 and TASK-002; GATE-BRANCH before TASK-001 and before the merge of TASK-002; GATE-PUBLISH before TASK-001 is `DONE` — its first push, pull request, CI and merge — and so before every later implementation Task; GATE-CC1 before TASK-005, TASK-009 and TASK-010; by D-142, OPERATOR and TARGET-STAGING before TASK-044, TASK-045, TASK-046 and TASK-048, and STAGING-DEPLOY before TASK-044 is `DONE`; G4-STORE before TASK-045; DEVICES-AVAILABLE before TASK-046, and DEVICES before it is `DONE`; GATE-CC2 before TASK-047 is `DONE`; TARGET, which TASK-045 and TASK-048 complete, and DEVICES before TASK-049, and G1 to G3 and G4-SEALED before it is `DONE`; TARGET-PRODUCTION, G4-SEALED and RELEASE-AUTH before TASK-050, PRODUCTION-DEPLOY before its production installation, G4 before its cutover and RELEASE before it is `DONE`. No gate waits for a Task that it blocks (`scripts/checks/gate-progression.sh`).
 
 ## 6. Checks
 
 | Check | Result |
 | --- | --- |
-| Tasks in the graph | 51 |
-| Dependency edges | 86 |
+| Tasks in the graph | 52 |
+| Dependency edges | 89, and the order edge of D-156 from TASK-052 to TASK-044, drawn dashed and not counted |
 | Every dependency names an existing Task with a smaller number | Yes, but for TASK-044's dependency on TASK-051, which the Owner scheduled before it (D-137) |
 | Cycles | 0 |
 | Tasks without dependencies | TASK-001, TASK-002 |
-| Tasks every other Task leads to | TASK-050 is a descendant of every Task: Yes |
+| Tasks every other Task leads to | TASK-050 is a descendant of every Task: Yes, TASK-052 through its order edge to TASK-044 (D-156) |
 | Waves | 32 |
