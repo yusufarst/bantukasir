@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect as baseExpect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { ACCESS_TIMEOUT, ACCESS_WAIT, resetPeople, SECURE_LOCAL_ORIGIN, signIn } from '../support/access';
 import { cashSession, type FixtureRegister, type FixtureSale } from '../support/cash';
-import { injected, prepareCommands } from '../support/commands';
+import { envelopeOf, injected, prepareCommands } from '../support/commands';
 import { measure } from '../support/measure';
 import { contextAt, watch, WIDTHS } from '../support/specimen';
 
@@ -358,6 +358,208 @@ test('a lost answer is checked before any cash leaves the drawer and never repla
         await page.goto(`/sales/${String(short.id)}`);
         await expect(sectionOf(page, 2, 'Pengembalian uang dan retur').getByText(/^Rp10\.000 · Tunai · Dana Pemilik · /)).toHaveCount(1);
         await expect(sectionOf(page, 2, 'Pengembalian uang dan retur').getByText(/^Rp10\.000 · /)).toHaveCount(1);
+
+        expect(injected(watched.problems)).toEqual([]);
+    } finally {
+        await cashSession(context, 'Rina');
+        await context.close();
+    }
+});
+
+/** A line of RP-203 as the page reads it (resources/js/lib/sales/refunds.ts, RefundLine). */
+interface PageLine {
+    readonly saleLineId: number;
+    readonly name: string;
+    readonly remainingAmount: string;
+    readonly remainingQuantity: string;
+    readonly [key: string]: unknown;
+}
+
+/** A line of RC-05's payload as the page sends it (SentLine). */
+interface SentLine {
+    readonly saleLineId: number;
+    readonly refundAmount: string;
+    readonly returnedSaleable: string;
+    readonly returnedNotSaleable: string;
+}
+
+/** A line's fields on UXP-203, under its product's name (UXI-122). */
+function lineGroup(page: Page, name: string): Locator {
+    return page.getByRole('group', { name, exact: true });
+}
+
+test('the focus never falls to the document on the paths of TASK-034 review R-10, the payload stays exact, and a draft and the review survive the width crossing 600 px both ways (AC-052-02, AC-052-03; UXA-02, UXA-08; RET02, UX02)', async ({ browser }) => {
+    test.setTimeout(ACCESS_TIMEOUT * 4);
+    const context = await contextAt(browser, WIDTHS[0]!);
+    const page = await context.newPage();
+    const watched = await watch(page);
+    const accounts = await resetPeople(context, ['Hendra']);
+    const main = page.getByRole('main');
+
+    await prepareCommands(context, ['Hendra', 'Rina']);
+    await cashSession(context, 'Hendra');
+    const { session, register, sales } = await cashSession(context, 'Rina', { open: '0', sales: ['CASH'] });
+    const sale = sales[0];
+
+    if (session === null || register === null || sale === undefined) {
+        throw new Error('The fixture opens a session with a Sale.');
+    }
+
+    try {
+        await signIn(page, accounts.Hendra);
+        await gotoRefund(page, sale);
+        const first = (await page.locator('legend.bk-h3').first().textContent()) ?? '';
+        const one = lineGroup(page, first);
+        const firstAmount = one.getByLabel('Uang dikembalikan', { exact: true });
+        const firstQuantity = one.getByLabel('Jumlah barang diretur', { exact: true });
+
+        // Every refund that the page sends is answered here, so nothing is written: four bounds refused — the
+        // money of the Sale's line, the Sale's own bound that names no line, the Sale's line again and the
+        // Sale's own bound — each read again by the lines, as after a refund made meanwhile in another tab.
+        // The first read again also gives a second line, with money left on it, so that a refusal can name
+        // one line and not the other; every later read leaves nothing on either line.
+        const sent: SentLine[][] = [];
+        const named = [true, false, true, false];
+        await page.route(DRAWER_COMMAND, async (route: Route) => {
+            const lines = (envelopeOf(route.request()).payload.lines ?? []) as SentLine[];
+            const head = lines[0];
+            const index = sent.length;
+
+            sent.push(lines);
+            const refused = named[index] === true && head !== undefined ? { '0': { saleLineId: head.saleLineId, remainingAmount: '0', remainingQuantity: '0' } } : {};
+            await route.fulfill({ status: 422, json: { outcome: 'REJECTED', code: 'REFUND_BOUND_EXCEEDED', messageKey: 'ux.state.refund_bound.money', params: { uang: 'Rp0' }, fields: {}, lines: refused } });
+        });
+        let reads = 0;
+        const second = 'Buku Contoh Retur';
+        await page.route(
+            (url) => url.pathname === `/sales/${String(sale.id)}/refund`,
+            async (route) => {
+                if (route.request().headers()['x-inertia-partial-data'] !== 'lines') {
+                    await route.fallback();
+
+                    return;
+                }
+
+                const response = await route.fetch();
+                const body = (await response.json()) as { props: { lines?: PageLine[] } };
+                const lines = body.props.lines ?? [];
+                const extra: PageLine = { ...(lines[0] ?? {}), saleLineId: 2_000_000_001, lineNo: 2, name: second, sku: 'BKC-01', lineTotal: '20000', remainingAmount: reads === 0 ? '20000' : '0', remainingQuantity: '0' };
+
+                reads += 1;
+                body.props.lines = [...lines.map((line) => ({ ...line, remainingAmount: '0', remainingQuantity: '0' })), extra];
+                await route.fulfill({ response, json: body });
+            },
+        );
+
+        // The draft: the line's money and its goods, in cash from her drawer, with the reason.
+        await firstAmount.fill('50000');
+        await firstQuantity.fill('1');
+        await one.getByRole('radio', { name: 'Layak jual', exact: true }).click();
+        await cashMethod(page).click();
+        const drawer = drawerSource(page, register, 'Rp50.000');
+        await drawer.click();
+        await reasonField(page).fill(REASON);
+
+        // AC-052-02 (C-02): the width crosses 600 px both ways; the page stays mounted, so the draft held in
+        // its memory stays, while the layout follows the width (UXA-02, UXA-03).
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.getByRole('button', { name: 'Buka menu' })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Menu utama' })).toHaveCount(0);
+        await expect(firstAmount).toHaveValue('50.000');
+        await expect(firstQuantity).toHaveValue('1');
+        await expect(drawer).toHaveAttribute('aria-checked', 'true');
+        await expect(reasonField(page)).toHaveValue(REASON);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(page.getByRole('navigation', { name: 'Menu utama' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Buka menu' })).toHaveCount(0);
+        await expect(firstAmount).toHaveValue('50.000');
+        await expect(reasonField(page)).toHaveValue(REASON);
+
+        // An open review survives the same crossing, both ways, with what it shows.
+        await reviewButton(page).click();
+        const review = reviewDialog(page);
+        await expect(review.getByRole('button', { name: /^Kembali ubah/ })).toBeFocused();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(review).toBeVisible();
+        await expect(review).toContainText('Total dikembalikan: Rp50.000');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(review).toBeVisible();
+        await expect(review).toContainText(`Alasan: ${REASON}`);
+
+        // Refused for the line's money, which the refusal names; its goods were over their bound too. The
+        // lines are read again with nothing left on the line, and a second line with money left.
+        await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
+        const bound = main.getByRole('alert').filter({ hasText: 'Melebihi batas pengembalian' });
+        await expect(bound).toBeVisible();
+        const two = lineGroup(page, second);
+        const secondAmount = two.getByLabel('Uang dikembalikan', { exact: true });
+        await expect(secondAmount).toBeVisible();
+        expect(reads).toBe(1);
+        await expect(one).toContainText('Sisa bisa dikembalikan: Rp0');
+        await checked(page);
+
+        // R-10, a line over both bounds, the money refused first: its goods field is kept only by its value,
+        // and stays, with the focus, as the Owner empties it.
+        await firstQuantity.fill('');
+        await expect(firstQuantity).toBeFocused();
+        await expect(firstQuantity).toHaveValue('');
+
+        // R-10, Ctrl+Enter from a field kept by its reason: the review, which ends the refusal, returns the
+        // focus to that field when it closes (UXA-08, UXA-09).
+        await secondAmount.fill('10000');
+        await firstAmount.fill('');
+        await expect(firstAmount).toBeFocused();
+        await firstAmount.press('Control+Enter');
+        await expect(review).toBeVisible();
+        await expect(review).toContainText('Total dikembalikan: Rp10.000');
+        await page.keyboard.press('Escape');
+        await expect(review).toHaveCount(0);
+        await expect(firstAmount).toBeFocused();
+
+        // R-10, after a valid "Tinjau" and "Kembali ubah": the field, kept only by its value, stays with the
+        // focus as the Owner empties it.
+        await firstAmount.fill('50000');
+        await reviewButton(page).click();
+        await review.getByRole('button', { name: /^Kembali ubah/ }).click();
+        await expect(review).toHaveCount(0);
+        await firstAmount.fill('');
+        await expect(firstAmount).toBeFocused();
+
+        // R-10, under the Sale's own bound, which names no line: read again, nothing left on either line, each
+        // amount kept only by its value.
+        await firstAmount.fill('50000');
+        await reviewButton(page).click();
+        await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
+        await expect(bound).toBeVisible();
+        await expect.poll(() => reads).toBe(2);
+        await expect(two).toContainText('Sisa bisa dikembalikan: Rp0');
+        await expect(firstQuantity).toHaveCount(0);
+        await firstAmount.fill('');
+        await expect(firstAmount).toBeFocused();
+
+        // R-10, a line that the refusal does not name: the refusal names the first line, and the second line's
+        // amount, kept only by its value, stays with the focus as the Owner empties it.
+        await firstAmount.fill('50000');
+        await reviewButton(page).click();
+        await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
+        await expect.poll(() => reads).toBe(3);
+        await expect(one.locator('.bk-error')).toContainText('Sisa bisa dikembalikan: Rp0');
+        await secondAmount.fill('');
+        await expect(secondAmount).toBeFocused();
+
+        // The draft and its payload stay exact (RET02): each request sent what the fields held, and an emptied
+        // field that the page keeps sends nothing.
+        await reviewButton(page).click();
+        await expect(review).toContainText('Total dikembalikan: Rp50.000');
+        await expect(review).not.toContainText(second);
+        await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
+        await expect.poll(() => sent.length).toBe(4);
+        const id = sent[0]?.[0]?.saleLineId;
+        const both = [
+            { saleLineId: id, refundAmount: '50000', returnedSaleable: '0', returnedNotSaleable: '0' },
+            { saleLineId: 2_000_000_001, refundAmount: '10000', returnedSaleable: '0', returnedNotSaleable: '0' },
+        ];
+        expect(sent).toEqual([[{ saleLineId: id, refundAmount: '50000', returnedSaleable: '1', returnedNotSaleable: '0' }], both, both, [both[0]]]);
 
         expect(injected(watched.problems)).toEqual([]);
     } finally {

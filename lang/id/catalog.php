@@ -132,6 +132,7 @@ return [
         'nothing_found' => 'Tidak ada produk yang sama atau mirip.',
         'continue' => 'Lanjut isi data',
         'zero_stock_help' => 'Produk baru mulai dengan stok 0. Stoknya bertambah lewat Barang masuk.',
+        'zero_stock_help_onboarding' => 'Produk baru mulai dengan stok 0. Selama masa input stok awal, isi stoknya dengan Input stok awal.',
         'save' => 'Simpan produk',
         'success' => 'Produk :produk ditambahkan.',
     ],

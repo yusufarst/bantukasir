@@ -25,6 +25,8 @@ const SEARCH = /\/data\/products\/search/;
 
 const CHECK = /\/data\/products\/check/;
 
+const SHELL_DATA = '**/data/shell';
+
 function letters(length: number): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => String.fromCharCode(97 + (byte % 26))).join('');
 }
@@ -927,6 +929,56 @@ test('what changed meanwhile: a product, a barcode and a category at their place
 
     expect(injected(watched.problems)).toEqual([]);
     await context.close();
+});
+
+/** The shell's read of RD-03, answered at once with the onboarding state given and nothing else to show. */
+async function onboardingRead(page: Page, onboarding: 'NOT_STARTED' | 'ACTIVE' | 'RELEASED'): Promise<void> {
+    await page.unroute(SHELL_DATA);
+    await page.route(SHELL_DATA, (route: Route) => route.fulfill({ json: { unresolvedRequests: 0, stockAttention: 0, onboarding, openIncidents: null, asOf: '2026-11-30T05:00:00.000000Z' } }));
+}
+
+/** Step 2 of UXP-303, reached once the shell has read RD-03. */
+async function createForm(page: Page): Promise<void> {
+    const read = page.waitForResponse((response) => new URL(response.url()).pathname === '/data/shell');
+
+    await page.goto('/products/new');
+    await read;
+    await page.getByLabel('Nama', { exact: true }).fill(`Z${letters(14)}`);
+    await page.getByRole('button', { name: 'Cek', exact: true }).click();
+    await page.getByRole('button', { name: 'Lanjut isi data' }).click();
+    await expect(page.getByRole('button', { name: 'Simpan produk' })).toBeVisible();
+}
+
+test('the hint of UXP-303 leads the Owner to Input stok awal while onboarding is active, and is the general one otherwise and for another role (UXI-182)', async ({ browser }) => {
+    // TASK-052 scope item 1, AC-052-01: the onboarding state is the shell's read of RD-03, which the page
+    // reads in the client (STK-13); each state is given to that read, so that the database's own state,
+    // which the onboarding tests change for good, is left as it is.
+    const onboardingHint = 'Produk baru mulai dengan stok 0. Selama masa input stok awal, isi stoknya dengan Input stok awal.';
+    const generalHint = 'Produk baru mulai dengan stok 0. Stoknya bertambah lewat Barang masuk.';
+
+    for (const person of ['Hendra', 'Agus'] as const) {
+        const context = await contextAt(browser, WIDTHS[0]!);
+        const page = await context.newPage();
+        const watched = await watch(page);
+
+        await signedIn(context, page, person);
+
+        for (const onboarding of ['ACTIVE', 'NOT_STARTED', 'RELEASED'] as const) {
+            await onboardingRead(page, onboarding);
+            await createForm(page);
+            const owners = person === 'Hendra' && onboarding === 'ACTIVE';
+
+            await expect(page.getByText(owners ? onboardingHint : generalHint, { exact: true })).toBeVisible();
+            await expect(page.getByText(owners ? generalHint : onboardingHint, { exact: true })).toHaveCount(0);
+
+            if (onboarding === 'ACTIVE') {
+                await checked(page);
+            }
+        }
+
+        expect(injected(watched.problems), person).toEqual([]);
+        await context.close();
+    }
 });
 
 test('a cashier has no catalogue in its navigation and is refused the pages', async ({ page, context }) => {

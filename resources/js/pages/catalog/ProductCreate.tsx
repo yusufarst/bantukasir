@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card, Section } from '@/components/ui/Card';
@@ -6,7 +6,7 @@ import { CommandForm, Field, MoneyInput, TextInput } from '@/components/ui/Field
 import { Notice } from '@/components/ui/Notice';
 import type { StateId } from '@/components/ui/stateCatalogue';
 import { ErrorSummary, LoadFailed, StateNotice, type FieldError } from '@/components/ui/States';
-import { AppShell, useLeaveGuard, useUnsavedChanges } from '@/layouts/AppShell';
+import { AppShell, useLeaveGuard, useUnsavedChanges, type SignedIn } from '@/layouts/AppShell';
 import { CommandLayout, PageHeader } from '@/layouts/Page';
 import { leaveSavedNote } from '@/lib/access/users';
 import { CategoryField, CodeField, PrecisionField, UnresolvedReason } from '@/lib/catalog/Parts';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/catalog/products';
 import { useScanCapture } from '@/lib/catalog/scanCapture';
 import { CommandPanels } from '@/lib/commands/Panels';
+import { useUnresolved } from '@/lib/commands/unresolved';
 import { useCommand } from '@/lib/commands/useCommand';
 import { t } from '@/lib/i18n';
 
@@ -41,6 +42,13 @@ import { t } from '@/lib/i18n';
 // page over their working pages (NC-11): `CreateFlow` with `over`, whose back and cancel return
 // to the working page and whose success hands the new product to it; `code` carries their
 // unknown code. The working page then holds the one unsaved-changes guard of the document.
+// The hint under the form is UXI-182's: for the Owner while onboarding is ACTIVE, the way to
+// "Input stok awal", read from the onboarding state of RD-03 in the client, so that Catalog
+// reads nothing of Inventory on the server (STK-13; BR-INV-24; TASK-052 scope item 1); the
+// general hint for every other role and phase, and before the first read.
+
+/** CAP-15, the Owner's onboarding, which the hint of the onboarding period needs (UXI-182). */
+const ONBOARDING_CAPABILITY = 'CAP-15';
 
 const SKU_STATE: StateId = 'UXS-37-sku';
 
@@ -175,6 +183,11 @@ export function CreateFlow({
 
     // In step 1 a scan reaches "Barcode"; in step 2 every field is ordinary typing (UXA-11).
     useScanCapture(barcodeField, step === 'search');
+
+    // UXI-182: the Owner's hint while onboarding is ACTIVE, else the general one.
+    const capabilities = usePage<{ auth: SignedIn | null }>().props.auth?.user.capabilities ?? [];
+    const onboarding = useUnresolved().onboarding;
+    const zeroStockHint = capabilities.includes(ONBOARDING_CAPABILITY) && onboarding === 'ACTIVE' ? t('catalog.product_create.zero_stock_help_onboarding') : t('catalog.product_create.zero_stock_help');
 
     const committed = phase.kind === 'committed' && control.ownRequest;
     const adoptedDone = phase.kind === 'committed' && !control.ownRequest;
@@ -408,7 +421,7 @@ export function CreateFlow({
                         <TextInput type={'text'} inputMode={'decimal'} autoComplete={'off'} numeric={true} value={stock} onChange={(event) => setStock(event.target.value)} />
                     </Field>
                     <CodeField id={fieldId('barcode')} label={t('catalog.field.manufacturer_barcode')} optional={true} hint={t('catalog.barcode.token_help')} error={barcodeError} value={barcode} onValueChange={setBarcode} />
-                    <p className={'bk-hint'}>{t('catalog.product_create.zero_stock_help')}</p>
+                    <p className={'bk-hint'}>{zeroStockHint}</p>
                     <div className={'bk-actions'}>
                         <Button label={t('catalog.product_create.save')} size={'lg'} enterActivates={false} busy={busy} disabledReason={reason} onClick={save} />
                         {cancel}

@@ -551,6 +551,7 @@ export interface TranslationPlaceholders {
     'catalog.product_create.success': 'produk';
     'catalog.product_create.title': never;
     'catalog.product_create.zero_stock_help': never;
+    'catalog.product_create.zero_stock_help_onboarding': never;
     'catalog.product_detail.price_entry': 'nama' | 'uang' | 'waktu';
     'catalog.product_detail.price_history': never;
     'catalog.product_detail.section_barcodes': never;

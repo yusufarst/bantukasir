@@ -21,8 +21,10 @@ use Inertia\Response;
  * and its reversal links — the REVERSAL that cancelled it, or the movement a REVERSAL
  * cancels (COPY_DECK section 9.4); its cost evidence only for the Owner, who alone holds CAP-20
  * (UXI-225), and absent from every other account's page; for the Owner, who alone holds CAP-17,
- * whether the onboarding freeze is on, for "Batalkan mutasi" (UXI-227). A movement that does not
- * exist is NOT_FOUND.
+ * whether the onboarding freeze is on, for "Batalkan mutasi" (UXI-227), and whether a restore hold
+ * that OP-04 set waits for OP-05, while which the page offers no "Batalkan mutasi" of an OPENING
+ * (UXI-228; D-072, D-155, D-156; TASK-052 scope item 4) — read only, naming no backup, run or note;
+ * RC-10 itself is unchanged. A movement that does not exist is NOT_FOUND.
  */
 final class MovementsController
 {
@@ -52,7 +54,9 @@ final class MovementsController
         }
 
         if (Capabilities::allows($viewer, Capability::Cap17)) {
-            $props['postingFrozen'] = $onboarding->current() === OnboardingState::ACTIVE;
+            $status = $onboarding->status();
+            $props['postingFrozen'] = $status?->state === OnboardingState::ACTIVE;
+            $props['restoreHeld'] = $status?->held === true;
         }
 
         return Inertia::render('inventory/Movement', $props);
