@@ -2,17 +2,17 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 the same day, after the independent review of the baseline; approved by the Owner with every Task (gate GATE-P11), and corrected for review finding R-1, under D-092 the same day; amended under D-101, 23 October 2026, for continuous execution: the introduction, sections 1, 5.1 and 6, and gate EXECUTOR; amended under D-137, 21 November 2026, by TASK-043: TASK-051 and gate GATE-CC3 added, sections 1 to 4, 5.1, 7, 8 and 10; gate GATE-CC3 approved under D-138, 22 November 2026, recorded by TASK-051 |
+| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 the same day, after the independent review of the baseline; approved by the Owner with every Task (gate GATE-P11), and corrected for review finding R-1, under D-092 the same day; amended under D-101, 23 October 2026, for continuous execution: the introduction, sections 1, 5.1 and 6, and gate EXECUTOR; amended under D-137, 21 November 2026, by TASK-043: TASK-051 and gate GATE-CC3 added, sections 1 to 4, 5.1, 7, 8 and 10; gate GATE-CC3 approved under D-138, 22 November 2026, recorded by TASK-051; amended under D-156, 30 November 2026, by its `ops/` pull request: TASK-052 added, TASK-044 `BLOCKED` until TASK-052's record, sections 1, 2, 4, 5.1, 7, 8 and 10 |
 | Phase | P11 — Task planning, dependencies and execution specifications |
 | Replaces | `docs/11-tasks/legacy/11-BUILD-PLAN.md`, `docs/11-tasks/legacy/P11-BUILD-UNITS.md` and `docs/11-tasks/legacy/build-units/` (LEGACY — SUPERSEDED, [LEGACY_INDEX](../00-governance/LEGACY_INDEX.md) section 16); decision D-012 |
 | Decisions | D-012, D-031, D-066, D-088, D-090, D-091, D-092, D-094, D-095, D-096, D-097, D-098, D-099, D-100, D-101, D-137, D-138; FD-07, FD-08, FD-10 |
 | Related | [EXECUTION_CONTEXT](EXECUTION_CONTEXT.md), [DEPENDENCY_GRAPH](DEPENDENCY_GRAPH.md), [TRACEABILITY](TRACEABILITY.md), the Task contracts in [tasks/](tasks/), [TEST_STRATEGY](../08-testing/TEST_STRATEGY.md) |
 
-The implementation baseline of BantuKasir V1: 51 Tasks — the 50 of D-092 and TASK-051 of D-137 — their dependencies, gates and status, the order in which to run them, and where every requirement, workflow, suite, route, table and control is built. Nothing here authorizes a Task: each one starts only on the Owner's explicit instruction ([EXECUTION_CONTEXT](EXECUTION_CONTEXT.md) EXC-10) or under the continuous execution of D-101 (EXECUTION_CONTEXT section 19), and none starts before gate GATE-P11.
+The implementation baseline of BantuKasir V1: 52 Tasks — the 50 of D-092, TASK-051 of D-137 and TASK-052 of D-156 — their dependencies, gates and status, the order in which to run them, and where every requirement, workflow, suite, route, table and control is built. Nothing here authorizes a Task: each one starts only on the Owner's explicit instruction ([EXECUTION_CONTEXT](EXECUTION_CONTEXT.md) EXC-10) or under the continuous execution of D-101 (EXECUTION_CONTEXT section 19), and none starts before gate GATE-P11.
 
 ## 1. How to read
 
-- **Identifiers** are `TASK-NNN`, permanent and never reused (FD-08, EXC-80). Their order is the recommended order for one executor and is also a valid dependency order: every Task depends only on Tasks with a smaller number. The one exception is TASK-051, which the Owner added on 21 November 2026 and scheduled before TASK-044 (D-137): it takes the next free number, and TASK-044 depends on it, so the selection of CE-10 runs it after TASK-043 and before TASK-044.
+- **Identifiers** are `TASK-NNN`, permanent and never reused (FD-08, EXC-80). Their order is the recommended order for one executor and is also a valid dependency order: every Task depends only on Tasks with a smaller number. The one exception is TASK-051, which the Owner added on 21 November 2026 and scheduled before TASK-044 (D-137): it takes the next free number, and TASK-044 depends on it, so the selection of CE-10 runs it after TASK-043 and before TASK-044. TASK-052, the one corrective Task that the Owner added on 30 November 2026 for UX01's departures (D-156), also takes the next free number. TASK-044 had started already, so its start dependencies stay as they were; its row is `BLOCKED` until TASK-052's record sets it `READY`, and it then resumes (EXECUTION_CONTEXT CE-24).
 - **Authority.** This plan is the record of the list of Tasks, their dependencies, gates and status. Each Task contract in [tasks/](tasks/) is the record of that Task's scope, acceptance criteria, tests, evidence and Definition of Done. [DEPENDENCY_GRAPH](DEPENDENCY_GRAPH.md) and [TRACEABILITY](TRACEABILITY.md) are generated from the same data; where a contract and this plan disagree, the plan prevails for dependencies, gates and status, the contract for scope, and the difference is a defect to correct.
 - **Status** uses the vocabulary of PROJECT_RULES section 7 with the entry rules of EXECUTION_CONTEXT section 4. Section 4 below is the only place a status is recorded; under continuous execution, the `IN_PROGRESS`, `VERIFYING` and `BLOCKED` of the Task in flight are held by the executor state and its pull request (EXECUTION_CONTEXT CE-21).
 - **Size** — S, M, L or XL — is a relative planning judgement of the work, used to weigh the critical path; it is not an estimate of hours and promises no date.
@@ -23,8 +23,8 @@ The implementation baseline of BantuKasir V1: 51 Tasks — the 50 of D-092 and T
 
 | Count | Value |
 | --- | --- |
-| Tasks | 51 (50 in the baseline of D-092, and TASK-051, added by D-137) |
-| Implementation Tasks (code, migrations, pages, operator tooling) | 42: TASK-001, TASK-003 to TASK-042, TASK-051 |
+| Tasks | 52 (50 in the baseline of D-092, TASK-051, added by D-137, and TASK-052, added by D-156) |
+| Implementation Tasks (code, migrations, pages, operator tooling) | 43: TASK-001, TASK-003 to TASK-042, TASK-051, TASK-052 |
 | Documentation and change-control Tasks | 2: TASK-002, TASK-047 |
 | Verification and release Tasks (FD-07), the performance harness included | 7: TASK-043 to TASK-046, TASK-048 to TASK-050 |
 | Phase 1 Foundation | 5 |
@@ -35,10 +35,10 @@ The implementation baseline of BantuKasir V1: 51 Tasks — the 50 of D-092 and T
 | Phase 6 Cash and sales | 8 |
 | Phase 7 Onboarding, reconciliation and operations | 5 |
 | Phase 8 Reports and audit views | 4 |
-| Phase 9 Verification | 6 |
+| Phase 9 Verification | 7, TASK-052 among them |
 | Phase 10 Release | 2 |
-| By size | S 1, M 19, L 27, XL 4 |
-| By review class | A 38, B 5, O 2, V 6 |
+| By size | S 1, M 20, L 27, XL 4 |
+| By review class | A 39, B 5, O 2, V 6 |
 | Waves of parallel work (DEPENDENCY_GRAPH section 4) | 32 |
 
 ## 3. Gates
@@ -121,7 +121,7 @@ The status of record of every Task. Contracts: [tasks/](tasks/).
 | [TASK-041](tasks/TASK-041-owner-home-daily.md) | Owner home and daily summary | 8 | R | L | A | TASK-039, TASK-040, TASK-032 | — | `DONE` |
 | [TASK-042](tasks/TASK-042-audit-views.md) | Audit log and security log views | 8 | R | M | A | TASK-036, TASK-035 | — | `DONE` |
 | [TASK-043](tasks/TASK-043-performance-harness.md) | Performance harness and provisional dataset | 9 | V | M | B | TASK-041, TASK-042, TASK-038, TASK-014 | — | `DONE` |
-| [TASK-044](tasks/TASK-044-integrated-verification.md) | Release candidate and integrated verification | 9 | V | L | V | TASK-043, TASK-051 | OPERATOR, TARGET-STAGING, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY | `READY` |
+| [TASK-044](tasks/TASK-044-integrated-verification.md) | Release candidate and integrated verification | 9 | V | L | V | TASK-043, TASK-051 | OPERATOR, TARGET-STAGING, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY | `BLOCKED` |
 | [TASK-045](tasks/TASK-045-operations-verification.md) | Operations verification | 9 | V | L | V | TASK-044 | OPERATOR, TARGET-STAGING, G4-STORE | `TODO` |
 | [TASK-046](tasks/TASK-046-device-verification.md) | Device verification | 9 | V | M | V | TASK-044 | OPERATOR, TARGET-STAGING, DEVICES-AVAILABLE; before `DONE`: DEVICES | `TODO` |
 | [TASK-047](tasks/TASK-047-p7-change-control-2.md) | P7 change control, batch 2: device results | 9 | D | S | O | TASK-046 | before `DONE`: GATE-CC2 | `TODO` |
@@ -129,14 +129,17 @@ The status of record of every Task. Contracts: [tasks/](tasks/).
 | [TASK-049](tasks/TASK-049-release-readiness.md) | Release readiness: staging, UAT and first installation | 10 | R | L | V | TASK-045, TASK-047, TASK-048 | OPERATOR, TARGET, DEVICES, GATE-PUBLISH; before `DONE`: G1, G2, G3, G4-SEALED | `TODO` |
 | [TASK-050](tasks/TASK-050-production-pilot.md) | Production release, cutover and pilot acceptance | 10 | R | L | V | TASK-049 | OPERATOR, TARGET-PRODUCTION, G4-SEALED, RELEASE-AUTH, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY, PRODUCTION-DEPLOY, G4, RELEASE | `TODO` |
 | [TASK-051](tasks/TASK-051-audit-change-values.md) | Audit change values: COPY_DECK change control and their display | 8 | R | M | A | TASK-042 | before `DONE`: GATE-CC3 | `DONE` |
+| [TASK-052](tasks/TASK-052-ux01-corrections.md) | UX01 corrections: the four departures of TASK-044 | 9 | P | M | A | TASK-034, TASK-035, TASK-037 | — | `READY` |
 
-Totals: `TODO` 6; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 0; `VERIFYING` 0; `DONE` 44; `SUPERSEDED` 0.
+Totals: `TODO` 6; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 1; `VERIFYING` 0; `DONE` 44; `SUPERSEDED` 0.
+
+TASK-044 is `BLOCKED` by D-156, and the reason is that it waits for TASK-052 (D-156). It stopped in flight with `OWNER_DECISION`, and TASK-052 corrects C-01, C-02, C-03 and C-05, which AC-044-02 refuses. TASK-052's record sets it `READY` (EXECUTION_CONTEXT section 4). It then resumes on its own branch in the main working tree (CE-24); it is never started again (CE-23). TASK-052's `DONE`, verified after its merge, is a mandatory prerequisite of that resumption.
 
 ## 5. Implementation sequence
 
 ### 5.1 Recommended order
 
-One executor runs the Tasks in the order of their numbers; under continuous execution this order is its selection rule (EXECUTION_CONTEXT CE-10, D-101). TASK-051, added by D-137, runs after TASK-043 and before TASK-044, which depends on it. The milestones below are points where a coherent part of V1 works end to end on `develop`; they authorize nothing.
+One executor runs the Tasks in the order of their numbers; under continuous execution this order is its selection rule (EXECUTION_CONTEXT CE-10, D-101). TASK-051, added by D-137, runs after TASK-043 and before TASK-044, which depends on it. TASK-052, added by D-156, runs while TASK-044 is stopped and `BLOCKED`. Its loop runs from the separate clone of CE-82, under D-156's one-time exception, and TASK-044 resumes after TASK-052's merge. The milestones below are points where a coherent part of V1 works end to end on `develop`; they authorize nothing.
 
 | Milestone | Reached after | What works |
 | --- | --- | --- |
@@ -204,6 +207,7 @@ With more than one executor the Owner may run Tasks of different lanes at the sa
 | OPEN_ITEMS T-01, T-02 | TASK-001 | Line endings; `.env.example` and `.gitignore` |
 | OPEN_ITEMS T-09 | TASK-043 (provisional dataset, built), TASK-048 (final dataset when G2 is known) | |
 | OPEN_ITEMS T-56 | TASK-051 (D-137), gate GATE-CC3 | The old and new values of an audit event's change data, which block gate RELEASE (D-136) |
+| OPEN_ITEMS T-48, interface part | TASK-052 (D-156) | UXP-403 hides "Batalkan mutasi" of an OPENING while a restore hold waits (UXI-228); RC-10 retained (D-155) |
 | Gates G1, G2, G3, G4, G4-STORE, G4-SEALED, DEVICES, DEVICES-AVAILABLE, TARGET, TARGET-STAGING, TARGET-PRODUCTION, STAGING-DEPLOY, OPERATOR, RELEASE, RELEASE-AUTH, PRODUCTION-DEPLOY, TESTS, EXECUTOR | Section 3 | |
 | Reading: the `labels` and `stock` contexts of RD-01 | TASK-015 — settled: `labels` removed from INTERACTION_CONTRACTS section 3.1, `stock` kept in both for TASK-022 ([TASK-015 evidence](evidence/TASK-015.md) section 3) | INTERACTION_CONTRACTS section 3.1 listed both; ROUTE_CONTRACTS RD-01 listed `stock` alone; no control of section 9 uses them |
 | Reading: the backup store's usage on the system status | TASK-002 (the Owner's answer), TASK-039 | ADR-010 item 11 and OPERATIONS_RUNBOOK section 5 differ |
@@ -213,7 +217,7 @@ With more than one executor the Owner may run Tasks of different lanes at the sa
 ## 8. Change control of the baseline
 
 - Adding, splitting, merging or removing a Task changes the baseline; the Owner approves it, DECISIONS records it, and this plan, the graph and the traceability change in the same commit (EXC-80).
-- A new Task takes the next free number, `TASK-052` today, since D-137 added TASK-051; a replaced Task becomes `SUPERSEDED` and names its replacement.
+- A new Task takes the next free number, `TASK-053` today, since D-156 added TASK-052; a replaced Task becomes `SUPERSEDED` and names its replacement.
 - A defect that a verification Task finds is fixed by a new Task, and the suites it touches run again (EXC-82, TS-32).
 - A business fact of gates G1 to G3, DEVICES or TARGET that changes a rule goes to the Owner first (PROJECT_RULES section 3); the affected contracts change through change control.
 
@@ -257,8 +261,8 @@ Counted by the generator from the documents named, not copied.
 
 | Check | Result |
 | --- | --- |
-| Tasks; identifiers `TASK-001` to `TASK-051` in order | 51; TASK-051 added by D-137, counted by hand with the dependency graph and the traceability of its commit |
-| Dependencies: every Task depends only on smaller numbers; the graph has no cycle | Yes, but for TASK-044's dependency on TASK-051 (D-137); no cycle |
+| Tasks; identifiers `TASK-001` to `TASK-052` in order | 52; TASK-051 added by D-137 and TASK-052 by D-156, each counted by hand with the dependency graph and the traceability of its commit |
+| Dependencies: every Task depends only on smaller numbers; the graph has no cycle | Yes, but for TASK-044's dependency on TASK-051 (D-137); TASK-044's wait for TASK-052 is an order of D-156, not a dependency; no cycle |
 | Requirements of REQUIREMENTS carried by exactly one Task | 134 of 134 |
 | Workflows of CRITICAL_FLOWS carried by exactly one Task | 32 of 32 |
 | User tasks of USER_TASKS in force (UXT-05 is retired by D-077) with a carrying workflow, Task and UAT script | 38 of 38 |

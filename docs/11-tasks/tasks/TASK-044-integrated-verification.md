@@ -5,13 +5,13 @@
 | Status | `TODO`; the status of record is [TASK_PLAN](../TASK_PLAN.md) section 4 |
 | Phase and lane | 9 Verification · lane V, verification |
 | Size and review | L · review class V — verification results accepted by the Owner ([EXECUTION_CONTEXT](../EXECUTION_CONTEXT.md) section 12) |
-| Depends on | [TASK-043](TASK-043-performance-harness.md), [TASK-051](TASK-051-audit-change-values.md) (D-137) |
+| Depends on | [TASK-043](TASK-043-performance-harness.md), [TASK-051](TASK-051-audit-change-values.md) (D-137). It also waits for [TASK-052](TASK-052-ux01-corrections.md) by the order of D-156, not as a start dependency, because it had already started. Its row is `BLOCKED` until TASK-052's record sets it `READY`, and it then resumes on its own branch (EXECUTION_CONTEXT CE-24). TASK-052's `DONE`, verified after its merge, is a mandatory prerequisite of that resumption (D-156) |
 | Gates | OPERATOR, TARGET-STAGING (staging ready before its first deployment), GATE-PUBLISH (the candidate tag); before `DONE`: STAGING-DEPLOY (the Owner's authorization of the candidate's staging deployment) ([TASK_PLAN](../TASK_PLAN.md) section 3; D-142) |
 | Branch | `task/TASK-044-integrated-verification` from `develop` (EXC-22) |
 | Executor | Claude Opus 5.5, at the effort that the Owner's instruction names for this Task (D-031, D-095), on one explicit instruction of the Owner (EXC-10, EXC-11) |
 | MCP | None required. |
 | Modules | All |
-| Baseline | RF-7, D-090 |
+| Baseline | RF-7, D-090; D-156: TASK-052 removes UX01's departures C-01, C-02, C-03 and C-05, and this Task then runs its suites again on the corrected candidate (TS-32) |
 
 ## 1. Goal
 

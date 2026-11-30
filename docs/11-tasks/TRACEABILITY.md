@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 and D-092 the same day; approved by D-092; generated from the Task contracts and [TASK_PLAN](TASK_PLAN.md), which prevail; TASK-051's rows changed by hand under D-137, 21 November 2026, by TASK-043 |
+| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 and D-092 the same day; approved by D-092; generated from the Task contracts and [TASK_PLAN](TASK_PLAN.md), which prevail; TASK-051's rows changed by hand under D-137, 21 November 2026, by TASK-043; TASK-052's rows changed by hand under D-156, 30 November 2026, by its `ops/` pull request |
 | Phase | P11 |
 | Related | [REQUIREMENTS](../01-product/REQUIREMENTS.md), [CRITICAL_FLOWS](../03-workflows/CRITICAL_FLOWS.md), [ROUTE_CONTRACTS](../03-workflows/ROUTE_CONTRACTS.md), [INTERACTION_CONTRACTS](../03-workflows/INTERACTION_CONTRACTS.md), [SCHEMA](../04-architecture/SCHEMA.md), [ACCEPTANCE_SUITES](../08-testing/ACCEPTANCE_SUITES.md), [USER_TASKS](../07-ux-design/USER_TASKS.md), [UAT_PILOT](../10-release/UAT_PILOT.md) |
 
@@ -257,7 +257,7 @@ UXT-05 is retired (D-077). The UAT scripts of UAT_PILOT section 2 run in TASK-04
 | INV01 | Ledger, receiving and reconciliation | [TASK-021](tasks/TASK-021-ledger-receiving.md) | [TASK-022](tasks/TASK-022-receiving-stock-pages.md), [TASK-023](tasks/TASK-023-manual-issue.md), [TASK-036](tasks/TASK-036-reconciliation-repair.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | INV02 | Manual issue, aggregation and the last unit | [TASK-023](tasks/TASK-023-manual-issue.md) | [TASK-028](tasks/TASK-028-checkout.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | INV03 | Adjustment and reversal | [TASK-026](tasks/TASK-026-reversal.md) | [TASK-024](tasks/TASK-024-stock-adjustment.md), [TASK-025](tasks/TASK-025-cost-correction.md), [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
-| OPEN01 | Opening stock and onboarding | [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-037](tasks/TASK-037-restore-tooling.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
+| OPEN01 | Opening stock and onboarding | [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-037](tasks/TASK-037-restore-tooling.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | STOCK01 | Stock attention | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | FIN01 | Costing arithmetic | [TASK-023](tasks/TASK-023-manual-issue.md) | [TASK-003](tasks/TASK-003-kernel-localization.md), [TASK-021](tasks/TASK-021-ledger-receiving.md), [TASK-028](tasks/TASK-028-checkout.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | FIN02 | Unknown cost and corrections | [TASK-025](tasks/TASK-025-cost-correction.md) | [TASK-021](tasks/TASK-021-ledger-receiving.md), [TASK-040](tasks/TASK-040-finance-report.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
@@ -269,7 +269,7 @@ UXT-05 is retired (D-077). The UAT scripts of UAT_PILOT section 2 run in TASK-04
 | PAYEXT01 | Payment boundary | [TASK-028](tasks/TASK-028-checkout.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | CMD01 | Request receipts across devices | [TASK-008](tasks/TASK-008-command-platform.md) | [TASK-009](tasks/TASK-009-command-client.md), [TASK-029](tasks/TASK-029-till-pages.md), [TASK-038](tasks/TASK-038-housekeeping.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | RET01 | Refund and return bounds | [TASK-033](tasks/TASK-033-refunds-core.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
-| RET02 | Drawer-funded refunds | [TASK-034](tasks/TASK-034-drawer-refunds.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
+| RET02 | Drawer-funded refunds | [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-052](tasks/TASK-052-ux01-corrections.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | SESSION01 | Same-day sessions and handover | [TASK-030](tasks/TASK-030-session-close.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | SESSION02 | One OPEN session per register and per user | [TASK-027](tasks/TASK-027-registers-session-open.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | SESSION03 | Opening cash and attribution | [TASK-027](tasks/TASK-027-registers-session-open.md) | [TASK-010](tasks/TASK-010-bootstrap-profile-media.md), [TASK-028](tasks/TASK-028-checkout.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
@@ -282,8 +282,8 @@ UXT-05 is retired (D-077). The UAT scripts of UAT_PILOT section 2 run in TASK-04
 | SESSION10 | Session access and Owner-assisted close | [TASK-032](tasks/TASK-032-assisted-close-notes.md) | [TASK-030](tasks/TASK-030-session-close.md), [TASK-031](tasks/TASK-031-documents-sales-lookup.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | CONFIG01 | Cash register configuration | [TASK-027](tasks/TASK-027-registers-session-open.md) | — | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | IDENTITY01 | Shop identity | [TASK-010](tasks/TASK-010-bootstrap-profile-media.md) | [TASK-028](tasks/TASK-028-checkout.md), [TASK-031](tasks/TASK-031-documents-sales-lookup.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
-| UX01 | Approved design and states | [TASK-007](tasks/TASK-007-authorization-shell.md) | [TASK-002](tasks/TASK-002-p7-change-control-1.md), [TASK-005](tasks/TASK-005-design-system.md), [TASK-009](tasks/TASK-009-command-client.md), [TASK-017](tasks/TASK-017-catalog-pages.md), [TASK-022](tasks/TASK-022-receiving-stock-pages.md), [TASK-029](tasks/TASK-029-till-pages.md), [TASK-034](tasks/TASK-034-drawer-refunds.md), [TASK-039](tasks/TASK-039-system-status.md), [TASK-040](tasks/TASK-040-finance-report.md), [TASK-041](tasks/TASK-041-owner-home-daily.md), [TASK-047](tasks/TASK-047-p7-change-control-2.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
-| UX02 | Accessibility targets | [TASK-005](tasks/TASK-005-design-system.md) | [TASK-017](tasks/TASK-017-catalog-pages.md), [TASK-022](tasks/TASK-022-receiving-stock-pages.md), [TASK-029](tasks/TASK-029-till-pages.md), [TASK-040](tasks/TASK-040-finance-report.md), [TASK-046](tasks/TASK-046-device-verification.md), [TASK-047](tasks/TASK-047-p7-change-control-2.md) | [TASK-044](tasks/TASK-044-integrated-verification.md), [TASK-046](tasks/TASK-046-device-verification.md) |
+| UX01 | Approved design and states | [TASK-007](tasks/TASK-007-authorization-shell.md) | [TASK-002](tasks/TASK-002-p7-change-control-1.md), [TASK-005](tasks/TASK-005-design-system.md), [TASK-009](tasks/TASK-009-command-client.md), [TASK-017](tasks/TASK-017-catalog-pages.md), [TASK-022](tasks/TASK-022-receiving-stock-pages.md), [TASK-029](tasks/TASK-029-till-pages.md), [TASK-034](tasks/TASK-034-drawer-refunds.md), [TASK-039](tasks/TASK-039-system-status.md), [TASK-040](tasks/TASK-040-finance-report.md), [TASK-041](tasks/TASK-041-owner-home-daily.md), [TASK-047](tasks/TASK-047-p7-change-control-2.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
+| UX02 | Accessibility targets | [TASK-005](tasks/TASK-005-design-system.md) | [TASK-017](tasks/TASK-017-catalog-pages.md), [TASK-022](tasks/TASK-022-receiving-stock-pages.md), [TASK-029](tasks/TASK-029-till-pages.md), [TASK-040](tasks/TASK-040-finance-report.md), [TASK-046](tasks/TASK-046-device-verification.md), [TASK-047](tasks/TASK-047-p7-change-control-2.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) | [TASK-044](tasks/TASK-044-integrated-verification.md), [TASK-046](tasks/TASK-046-device-verification.md) |
 | L10N01 | Localization | [TASK-003](tasks/TASK-003-kernel-localization.md) | [TASK-001](tasks/TASK-001-toolchain-ci.md), [TASK-002](tasks/TASK-002-p7-change-control-1.md), [TASK-005](tasks/TASK-005-design-system.md), [TASK-007](tasks/TASK-007-authorization-shell.md) | [TASK-044](tasks/TASK-044-integrated-verification.md) |
 | DB01 | Migrations and privileges | [TASK-004](tasks/TASK-004-database-foundation.md) | [TASK-001](tasks/TASK-001-toolchain-ci.md), [TASK-012](tasks/TASK-012-application-image.md), [TASK-014](tasks/TASK-014-release-pipeline.md), [TASK-043](tasks/TASK-043-performance-harness.md) | [TASK-045](tasks/TASK-045-operations-verification.md) |
 | KEEP01 | Retention | [TASK-038](tasks/TASK-038-housekeeping.md) | [TASK-004](tasks/TASK-004-database-foundation.md), [TASK-006](tasks/TASK-006-authentication.md) | [TASK-045](tasks/TASK-045-operations-verification.md) |
@@ -664,14 +664,14 @@ Every table of SCHEMA section 10. Keys of a table that target a table created la
 | UXP-105 "Tutup sesi kas" | [TASK-030](tasks/TASK-030-session-close.md) | — |
 | UXP-201 "Penjualan" | [TASK-031](tasks/TASK-031-documents-sales-lookup.md) | — |
 | UXP-202 "Detail penjualan" | [TASK-031](tasks/TASK-031-documents-sales-lookup.md) | [TASK-034](tasks/TASK-034-drawer-refunds.md) |
-| UXP-203 "Pengembalian uang dan retur" | [TASK-034](tasks/TASK-034-drawer-refunds.md) | — |
+| UXP-203 "Pengembalian uang dan retur" | [TASK-034](tasks/TASK-034-drawer-refunds.md) | [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | UXP-204 "Pengembalian tercatat" | [TASK-034](tasks/TASK-034-drawer-refunds.md) | — |
 | UXP-205 "Sesi kas" | [TASK-030](tasks/TASK-030-session-close.md) | — |
 | UXP-206 "Detail sesi kas" | [TASK-030](tasks/TASK-030-session-close.md) | [TASK-031](tasks/TASK-031-documents-sales-lookup.md), [TASK-032](tasks/TASK-032-assisted-close-notes.md) |
 | UXP-207 "Tutup sesi oleh Pemilik" | [TASK-032](tasks/TASK-032-assisted-close-notes.md) | — |
 | UXP-301 "Produk" | [TASK-017](tasks/TASK-017-catalog-pages.md) | [TASK-018](tasks/TASK-018-photos-labels.md) |
 | UXP-302 "Detail produk" | [TASK-017](tasks/TASK-017-catalog-pages.md) | [TASK-018](tasks/TASK-018-photos-labels.md), [TASK-020](tasks/TASK-020-barcode-correction.md), [TASK-022](tasks/TASK-022-receiving-stock-pages.md), [TASK-025](tasks/TASK-025-cost-correction.md) |
-| UXP-303 "Tambah produk" | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
+| UXP-303 "Tambah produk" | [TASK-017](tasks/TASK-017-catalog-pages.md) | [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | UXP-304 "Ubah produk" | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
 | UXP-305 "Koreksi salah pasang barcode" | [TASK-020](tasks/TASK-020-barcode-correction.md) | — |
 | UXP-306 "Cetak label barcode" | [TASK-018](tasks/TASK-018-photos-labels.md) | — |
@@ -679,7 +679,7 @@ Every table of SCHEMA section 10. Keys of a table that target a table created la
 | UXP-308 "Impor produk (CSV)" | [TASK-019](tasks/TASK-019-csv-import.md) | — |
 | UXP-401 "Stok" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | [TASK-024](tasks/TASK-024-stock-adjustment.md) |
 | UXP-402 "Riwayat stok" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | [TASK-024](tasks/TASK-024-stock-adjustment.md) |
-| UXP-403 "Detail mutasi stok" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | [TASK-025](tasks/TASK-025-cost-correction.md), [TASK-026](tasks/TASK-026-reversal.md), [TASK-035](tasks/TASK-035-onboarding.md) |
+| UXP-403 "Detail mutasi stok" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | [TASK-025](tasks/TASK-025-cost-correction.md), [TASK-026](tasks/TASK-026-reversal.md), [TASK-035](tasks/TASK-035-onboarding.md), [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | UXP-404 "Barang masuk" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — |
 | UXP-405 "Catat barang masuk" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — |
 | UXP-406 "Detail barang masuk" | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | [TASK-025](tasks/TASK-025-cost-correction.md), [TASK-026](tasks/TASK-026-reversal.md) |
@@ -898,7 +898,7 @@ Every row of INTERACTION_CONTRACTS section 9. A control is built by the Task tha
 | UXI-179 | UXP-303 | Navigate | RP-302 | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
 | UXI-180 | UXP-303 | Local | — | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
 | UXI-181 | UXP-303 | Local | — | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
-| UXI-182 | UXP-303 | Local | — | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
+| UXI-182 | UXP-303 | Local | — | [TASK-017](tasks/TASK-017-catalog-pages.md) | [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | UXI-183 | UXP-303 | Command | RC-17 | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
 | UXI-184 | UXP-303 | Navigate | Opener (NC-01) | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
 | UXI-185 | UXP-303 | Navigate | Opener (NC-01) | [TASK-017](tasks/TASK-017-catalog-pages.md) | — |
@@ -944,7 +944,7 @@ Every row of INTERACTION_CONTRACTS section 9. A control is built by the Task tha
 | UXI-225 | UXP-403 | Read | RP-403 | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — |
 | UXI-226 | UXP-403 | Navigate | RP-504 | [TASK-025](tasks/TASK-025-cost-correction.md) | — |
 | UXI-227 | UXP-403 | Navigate | RP-411 | [TASK-026](tasks/TASK-026-reversal.md) | — |
-| UXI-228 | UXP-403 | Command | RP-411 → RC-10; then RP-413 → RC-48 | [TASK-035](tasks/TASK-035-onboarding.md) | — |
+| UXI-228 | UXP-403 | Command | RP-411 → RC-10; then RP-413 → RC-48 | [TASK-035](tasks/TASK-035-onboarding.md) | [TASK-052](tasks/TASK-052-ux01-corrections.md) |
 | UXI-229 | UXP-403 | Navigate | RP-402 | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — |
 | UXI-230 | UXP-404 | Read | RP-404 | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — |
 | UXI-231 | UXP-404 | Navigate | RP-405 | [TASK-022](tasks/TASK-022-receiving-stock-pages.md) | — |
@@ -1155,8 +1155,8 @@ The operator runs the runbooks (D-088); the Tasks prepare their tooling and the 
 
 | Check | Result |
 | --- | --- |
-| Tasks; identifiers `TASK-001` to `TASK-051` in order | 51; TASK-051 added by D-137, as a contributor to UXP-612, UXI-378 and AUDIT01 (rows above, changed by hand); its extension of RP-612's payload is in its contract |
-| Dependencies: every Task depends only on smaller numbers; the graph has no cycle | Yes, but for TASK-044's dependency on TASK-051 (D-137); no cycle |
+| Tasks; identifiers `TASK-001` to `TASK-052` in order | 52. TASK-051 was added by D-137, as a contributor to UXP-612, UXI-378 and AUDIT01; its extension of RP-612's payload is in its contract. TASK-052 was added by D-156, as a contributor to UXP-203, UXP-303, UXP-403, UXI-182, UXI-228, UX01, UX02, RET02 and OPEN01; its possible element of RP-403 is in its contract. The rows above were changed by hand |
+| Dependencies: every Task depends only on smaller numbers; the graph has no cycle | Yes, but for TASK-044's dependency on TASK-051 (D-137); TASK-044's wait for TASK-052 is an order of D-156, not a dependency; no cycle |
 | Requirements of REQUIREMENTS carried by exactly one Task | 134 of 134 |
 | Workflows of CRITICAL_FLOWS carried by exactly one Task | 32 of 32 |
 | User tasks of USER_TASKS in force (UXT-05 is retired by D-077) with a carrying workflow, Task and UAT script | 38 of 38 |
