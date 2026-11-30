@@ -498,8 +498,10 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
 
         // Refused for the line's money, which the refusal names; its goods were over their bound too. The
         // Owner empties the amount while the lines are read again, which then arrive with nothing left on the
-        // line, and a second line with money left: the emptied amount is kept by its reason alone.
+        // line, and a second line with money left: the emptied amount is kept by its reason alone. The first
+        // confirmation of the sign-in session asks for the password first (UXS-11); the later ones do not.
         await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
+        await confirmPassword(page, accounts.Hendra.password);
         const bound = main.getByRole('alert').filter({ hasText: 'Melebihi batas pengembalian' });
         await expect(bound).toBeVisible();
         await expect(one.locator('.bk-error')).toContainText('Sisa bisa dikembalikan: Rp0');

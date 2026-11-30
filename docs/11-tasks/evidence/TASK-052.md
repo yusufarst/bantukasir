@@ -20,7 +20,13 @@ Every check runs in CI, on GitHub's hosted runner, with the local environment's 
 | `composer validate`, `lint`, `analyse`, `test:unit`; `npm run lint`, `typecheck`, `test:unit`; the changed PostgreSQL file `ReversalPagesTest` | Fast run 1, 46361909141 on `87afc6e` (checkpoint 1) | 30 November, 12:47 to 12:55 | 8 min 4 s for the job | `PASS`: every step |
 | Guard | Local, on `b13cdde` (checkpoint 2, review R-01 and R-02) | 30 November, 13:45 to 13:48 | about 3 min | `GUARD PASS`, no candidate |
 | The same checks (`ReversalPagesTest` unchanged, reused); the lint and the typecheck of the two changed browser test files | Fast run 2, 46369015726 on `b13cdde` | 30 November, 13:48 to 13:54 | 5 min 51 s for the job | `PASS`: every step. Two fast runs of the ten of CE-46 |
-| The command contract, the browser suite — the new tests of `catalog.spec.ts`, `refund.spec.ts` and `reversal.spec.ts` among them — the image checks and the rehearsals | CI on the pull request's final head | — | — | `NOT_RUN` until then (CE-44) |
+| Fast checks of the pull request's head | Fast run 3, 46370931067 on `ac99fc9` (the record) | 30 November, 14:04 to 14:10 | 6 min 0 s | `PASS` |
+| `PostgreSQL (1/4)` to `(4/4)`, `Image checks`, `Migration rehearsal`, `Restore rehearsal` | CI run 46371030502 on `ac99fc9`, pull request #73 | 30 November, 14:05 to 14:29 | 23 min 51 s, 10 min 15 s, 20 min 23 s, 13 min 47 s; 7 min 19 s; 16 min 15 s; 5 min 34 s | `PASS` |
+| `Command contract`: every step before the browser suite (`composer validate`, `lint`, `analyse`, `test:unit`, `test:race`; `npm run lint`, `typecheck`, `test:unit`, `build`) | The same run | 30 November, 14:05 to 14:21 | within the job's 40 min 44 s | `PASS` |
+| `Command contract`: `npm run test:e2e` | The same run | 30 November, 14:20 to 14:45 | 24.3 min for the suite | `FAIL`: 347 passed, 1 failed, 2 did not run. The new tests of `catalog.spec.ts` (UXI-182) and `reversal.spec.ts` (UXI-228) `PASS`; `refund.spec.ts:391`, the test of AC-052-02 and AC-052-03, `FAIL` at its line 504 (fix cycle 1, section 7) |
+| Guard's preview, then the guard | Local, on fix cycle 1 | 30 November, 14:51 | under 1 min | `GUARD PREVIEW PASS`, no candidate; the guard on the commit before its push (section 8) |
+| ESLint and the typecheck of `refund.spec.ts` | Local | — | — | `NOT_RUN`: not installed natively; the fast run of the fix cycle's push runs them |
+| The command contract, the browser suite and the image checks | CI on the fix cycle's head, the pull request's final head so far | — | — | `NOT_RUN` until then (CE-44); its browser suite is the one targeted retest of fix cycle 1 (CE-42) |
 
 ## 2. What was built (contract section 4.1)
 
@@ -46,11 +52,11 @@ Every check runs in CI, on GitHub's hosted runner, with the local environment's 
 
 | Criterion | Proof | Status |
 | --- | --- | --- |
-| AC-052-01 | `catalog.spec.ts`, "the hint of UXP-303 …": the Owner with ACTIVE, NOT_STARTED and RELEASED, and an Operations admin with each | `NOT_RUN` until the final head |
-| AC-052-02 | `refund.spec.ts`, "the focus never falls to the document …": a draft and an open review across 1440 → 390 → 1440 px, the layout following the width | `NOT_RUN` until the final head |
-| AC-052-03 | The same test, each path of R-10 with the focus asserted, and each payload sent; `refunds.test.ts` | `NOT_RUN` |
-| AC-052-04 | `ReversalPagesTest::test_while_a_restore_hold_waits_rp_403_tells_the_owner_alone_and_rp_411_and_rc_10_still_reverse_an_opening` (L4); `reversal.spec.ts`, "UXP-403 offers the Owner no "Batalkan mutasi" of an OPENING while a restore hold waits …" (L5, review R-01) | L4 `PASS` in fast run 1 (`87afc6e`); L5 `NOT_RUN` until the final head |
-| AC-052-05 | Every existing test, in the fast run and on the final head; the tests corrected are named in C-5 | `NOT_RUN` |
+| AC-052-01 | `catalog.spec.ts`, "the hint of UXP-303 …": the Owner with ACTIVE, NOT_STARTED and RELEASED, and an Operations admin with each | `PASS` in CI run 46371030502 on `ac99fc9`; the fix cycle changes nothing it covers (CE-45), and the final head runs it again |
+| AC-052-02 | `refund.spec.ts`, "the focus never falls to the document …": a draft and an open review across 1440 → 390 → 1440 px, the layout following the width | The width crossings passed in run 46371030502 (lines 475 to 497), and the test then `FAIL`ed at line 504; `NOT_RUN` on the fix cycle's head until its CI |
+| AC-052-03 | The same test, each path of R-10 with the focus asserted, and each payload sent; `refunds.test.ts` | `refunds.test.ts` `PASS` (fast runs and run 46371030502); the browser test `FAIL` on `ac99fc9` before its first R-10 path, `NOT_RUN` on the fix cycle's head until its CI |
+| AC-052-04 | `ReversalPagesTest::test_while_a_restore_hold_waits_rp_403_tells_the_owner_alone_and_rp_411_and_rc_10_still_reverse_an_opening` (L4); `reversal.spec.ts`, "UXP-403 offers the Owner no "Batalkan mutasi" of an OPENING while a restore hold waits …" (L5, review R-01) | L4 `PASS` in fast run 1 (`87afc6e`) and in run 46371030502; L5 `PASS` in run 46371030502 |
+| AC-052-05 | Every existing test, in the fast run and on the final head; the tests corrected are named in C-5 | Every existing test `PASS` in run 46371030502 (the one failure is this Task's new test); `NOT_RUN` on the fix cycle's head until its CI |
 
 ## 5. Tests (contract section 7)
 
@@ -111,12 +117,19 @@ Round 2, the targeted check of R-01's fix and its test, once (CE-40):
 
 Outside its scope it pointed at a race of the refund test, in a line that the fixes did not touch: after the third refusal the test could empty the second amount before the lines of the third read again had arrived, which would fail the test now and then, never pass it falsely. Fixed in the record's commit, test only, since a test that fails sometimes is a defect (TS-08): each read again gives the second line a code of its own (`BKC-1` to `BKC-4`), and the test waits for that read's code before it acts. Its retest is the browser suite on the final head.
 
+Fix cycle 1 (CE-42), on CI run 46371030502 of `ac99fc9`, failure 1 of 3:
+
+| Failure | Cause | Fix | Retest |
+| --- | --- | --- | --- |
+| `refund.spec.ts:391`, line 504: `expect(locator).toBeVisible() failed`, locator `getByRole('main').getByRole('alert').filter({ hasText: 'Melebihi batas pengembalian' })`, `element(s) not found` after 15000 ms | The test's defect, not the page's: RC-05 asks for the recent authentication (`DRAWER_REFUND_COMMAND`, `recentAuth: true`), so the first "Konfirmasi pengembalian" of the sign-in session opens "Konfirmasi kata sandi" before anything is sent (UXS-11, `useCommand`); the test never confirmed it, so its answered refusal was never asked for. The two other tests of the file confirm it (`confirmPassword`) | Test only: the test confirms the password after its first "Konfirmasi pengembalian", as the file's other tests do; the later confirmations fall within RA-04's 15 minutes (`auth.password_timeout`) and ask nothing. No production code changes, so no targeted verification is due (CE-42) | The browser suite on the fix cycle's head, its one targeted retest |
+
 ## 8. Guard's candidates (CE-31; D-076, D-097, D-098)
 
 | Candidate | Where | Judgment |
 | --- | --- | --- |
 | — | Checkpoints 1 (`87afc6e`) and 2 (`b13cdde`) | No candidate: `GUARD PASS` (12:47, 13:48) |
 | — | `guard.sh --preview` of the record against `origin/develop` (30 November, 13:58) | No candidate: `GUARD PREVIEW PASS` |
+| — | `guard.sh --preview` of fix cycle 1 against `origin/develop` (30 November, 14:51) | No candidate: `GUARD PREVIEW PASS` |
 
 ## 9. For later Tasks and the record
 
