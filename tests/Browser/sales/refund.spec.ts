@@ -431,6 +431,12 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
         });
         let reads = 0;
         const second = 'Buku Contoh Retur';
+        // The first read again waits until the test lets it go, so that a field emptied while it is out is
+        // kept by its reason alone once the lines arrive (review R-02 of this Task).
+        let release: () => void = () => undefined;
+        const firstRead = new Promise<void>((resolve) => {
+            release = resolve;
+        });
         await page.route(
             (url) => url.pathname === `/sales/${String(sale.id)}/refund`,
             async (route) => {
@@ -438,6 +444,10 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
                     await route.fallback();
 
                     return;
+                }
+
+                if (reads === 0) {
+                    await firstRead;
                 }
 
                 const response = await route.fetch();
@@ -487,34 +497,38 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
         await expect(review).toContainText(`Alasan: ${REASON}`);
 
         // Refused for the line's money, which the refusal names; its goods were over their bound too. The
-        // lines are read again with nothing left on the line, and a second line with money left.
+        // Owner empties the amount while the lines are read again, which then arrive with nothing left on the
+        // line, and a second line with money left: the emptied amount is kept by its reason alone.
         await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
         const bound = main.getByRole('alert').filter({ hasText: 'Melebihi batas pengembalian' });
         await expect(bound).toBeVisible();
+        await expect(one.locator('.bk-error')).toContainText('Sisa bisa dikembalikan: Rp0');
+        await firstAmount.fill('');
+        await expect(firstAmount).toBeFocused();
+        release();
         const two = lineGroup(page, second);
         const secondAmount = two.getByLabel('Uang dikembalikan', { exact: true });
         await expect(secondAmount).toBeVisible();
         expect(reads).toBe(1);
         await expect(one).toContainText('Sisa bisa dikembalikan: Rp0');
+        await expect(firstAmount).toBeFocused();
         await checked(page);
+
+        // R-10, Ctrl+Enter from a field kept only by its reason: the review, which ends the refusal, returns
+        // the focus to that field when it closes (UXA-08, UXA-09). The goods still make the draft valid.
+        await page.keyboard.press('Control+Enter');
+        await expect(review).toBeVisible();
+        await expect(review).toContainText('Total dikembalikan: Rp0');
+        await page.keyboard.press('Escape');
+        await expect(review).toHaveCount(0);
+        await expect(firstAmount).toBeFocused();
 
         // R-10, a line over both bounds, the money refused first: its goods field is kept only by its value,
         // and stays, with the focus, as the Owner empties it.
         await firstQuantity.fill('');
         await expect(firstQuantity).toBeFocused();
         await expect(firstQuantity).toHaveValue('');
-
-        // R-10, Ctrl+Enter from a field kept by its reason: the review, which ends the refusal, returns the
-        // focus to that field when it closes (UXA-08, UXA-09).
         await secondAmount.fill('10000');
-        await firstAmount.fill('');
-        await expect(firstAmount).toBeFocused();
-        await firstAmount.press('Control+Enter');
-        await expect(review).toBeVisible();
-        await expect(review).toContainText('Total dikembalikan: Rp10.000');
-        await page.keyboard.press('Escape');
-        await expect(review).toHaveCount(0);
-        await expect(firstAmount).toBeFocused();
 
         // R-10, after a valid "Tinjau" and "Kembali ubah": the field, kept only by its value, stays with the
         // focus as the Owner empties it.
