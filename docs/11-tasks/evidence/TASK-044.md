@@ -4,25 +4,26 @@
 | --- | --- |
 | Task | [TASK-044](../tasks/TASK-044-integrated-verification.md) — Release candidate and integrated verification; review class V |
 | Executor | `bk-executor-high`, Claude Opus 5.5 (`claude-opus-5-5`), effort High (EXECUTION_CONTEXT section 19) |
-| Instruction | Continuous execution, D-101 (CE-01); the tick's `RUN start TASK-044`, 30 November 2026 01:21 WIB, after the merge of pull request #71 (D-154) |
-| Branch and base | `task/TASK-044-integrated-verification` from `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033` |
-| State | In flight, stopped before the review: the Owner's answers recorded as D-155 (section 13), AC-044-02 not met under existing governance, the tag, STAGING-DEPLOY and the operator's steps still open |
+| Instruction | Continuous execution, D-101 (CE-01); the tick's `RUN start TASK-044`, 30 November 2026 01:21 WIB, after the merge of pull request #71 (D-154); resumed at 02:26 WIB with D-155 (section 13), and at 16:09 WIB under D-156 steps 6 and 7 on the Owner's explicit authorization (section 14) |
+| Branch and base | `task/TASK-044-integrated-verification` from `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033`; `develop` at `d8c10ac` merged into it by `1835db0` (EXC-36), every earlier commit kept |
+| State | In flight, stopped before the review (section 14): UX01's departures removed by TASK-052 and AC-044-02 met in CI on the corrected candidate `d8c10ac`; the candidate's tag, STAGING-DEPLOY and the operator's steps wait for the Owner and the operator |
 
 ## 1. The candidate (AC-044-04, scope item 1)
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Commit | `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033`, the head of `develop` at this Task's start | `git rev-parse origin/develop` |
-| Its CI | Run 46291686624, workflow `ci`, push to `develop`, 30 November 2026 00:48 to 01:20 WIB: all eight jobs `PASS` — Command contract (31 min 16 s), PostgreSQL (1/4) to (4/4), Image checks, Migration rehearsal, Restore rehearsal | `gh run view 46291686624` |
-| Release notes | [`docs/10-release/release-notes/v1.0.0-rc.1.md`](../../10-release/release-notes/v1.0.0-rc.1.md): 44 Tasks closed, the `ops/` changes, 22 migrations all `additive` | This Task |
-| Tag | `v1.0.0-rc.1`, a candidate tag that `scripts/release/check-tag.sh` accepts on a commit of `develop` — authorized on `33a1b2e` by the Owner, subject to REL-10 (D-155, Q-1); `NOT_RUN`: not pushed yet; the Owner pushes it himself as operator, after the publication guard; no agent has a way to push a tag (CE-01, CE-30) | RELEASE_PROCESS section 3 |
+| Commit | `d8c10ac316b09f23151686e130ad9f7ace7efbb9`, the corrected candidate of D-156: `develop` at TASK-052's squash merge (pull request #73). The first draft's `33a1b2e`, the head of `develop` at this Task's start, is superseded; its tag was deferred by D-156 and never pushed | `git rev-parse origin/develop`; `gh pr view 73` |
+| Its CI | Run 46382397058, workflow `ci`, push to `develop`, 30 November 2026 15:31 to 16:01 WIB: all eight jobs `PASS` — Command contract (30 min 30 s; `composer test:unit` 1002 tests, `test:race` 144, `npm run test:unit` 675, the browser suite 350 passed in 18.5 min), PostgreSQL (1/4) to (4/4), Image checks, Migration rehearsal, Restore rehearsal | `gh run view 46382397058` |
+| Release notes | [`docs/10-release/release-notes/v1.0.0-rc.1.md`](../../10-release/release-notes/v1.0.0-rc.1.md), rewritten for `d8c10ac`: 45 Tasks closed, the `ops/` changes to #72, 22 migrations all `additive`, the four departures corrected | This Task |
+| Tag | `v1.0.0-rc.1`, a candidate tag that `scripts/release/check-tag.sh` accepts on a commit of `develop`. D-155's authorization on `33a1b2e` is deferred by D-156 and was never used; the tag on `d8c10ac` needs the Owner's own authorization as a new decision (REL-10; D-156) — `BLOCKED` on it. No tag is on `origin` (`git ls-remote --tags origin`, 30 November 2026 16:13 WIB); no agent has a way to push a tag (CE-01, CE-30) | RELEASE_PROCESS section 3 |
 | Image digest | None yet: the release workflow reports it when the tag is pushed — `BLOCKED` on the tag | `.github/workflows/release.yml` |
 
 ## 2. Readings and technical choices
 
 | Reading or choice | Why |
 | --- | --- |
-| The candidate is the base commit `33a1b2e`, not a commit that this branch makes | A candidate tag names a commit of `develop` (`check-tag.sh`), and the staging deployment that STAGING-DEPLOY authorizes must happen before this Task is `DONE`, that is before its pull request is merged. So the candidate is `develop` as it stands; this branch adds only tests and documents, none of which the image's build sees (`.dockerignore` excludes `docs` and `tests`, and the image checks refuse a test fixture in the image), so the candidate's image and the code that this branch's tests exercise are the same. `git diff --stat 33a1b2e HEAD` names only `docs/` and `tests/` (section 4) |
+| The candidate is a commit of `develop` — `33a1b2e` at the start, `d8c10ac` since D-156 — not a commit that this branch makes | A candidate tag names a commit of `develop` (`check-tag.sh`), and the staging deployment that STAGING-DEPLOY authorizes must happen before this Task is `DONE`, that is before its pull request is merged. So the candidate is `develop` as it stands; this branch adds only tests and documents, none of which the image's build sees (`.dockerignore` excludes `docs` and `tests`, and the image checks refuse a test fixture in the image), so the candidate's image and the code that this branch's tests exercise are the same. Since the merge of `develop` (`1835db0`), `git diff --stat d8c10ac HEAD` names only `docs/` and `tests/` (section 4) |
+| The suites on the corrected candidate (TS-32) | TASK-052 changed the code of UXP-203, UXP-303, UXP-403 and the shell, so every result of `33a1b2e` that covers that code is invalidated. The candidate's own run 46382397058 runs the whole command contract on `d8c10ac` — UX01, UX02's automated part and every suite TASK-052 touches (RET02, OPEN01, INV03, the shell's frame) among them — so it replaces run 46291686624 as the result of every suite of section 7 (CE-45) |
 | The suites' cases | Each suite's cases were built and reviewed by its owning and contributing Tasks (TRACEABILITY section 5) and are in their evidence. This Task proves at the integrated point that every suite, race, guard, threat, requirement, workflow and page of the final point is named by tests that the command contract runs (`tests/Unit/StaticChecks/TraceabilityCoverageTest.php`), and takes the candidate's green run as their result; it did not re-read every case of ACCEPTANCE_SUITES section 4 against the code a second time |
 | Staging | No agent reaches staging (EXC-13): the staging part is the operator's, after the Owner's STAGING-DEPLOY; this Task prepares it (section 9) and records the operator's report |
 | A defect | Found by this verification, it is fixed by a Task of change control, never here (EXC-82); section 6 lists every carried item with its severity |
@@ -36,12 +37,16 @@
 | AUDIT01's real events for four more codes — PRODUCT_EDIT, ADJUSTMENT_CONFIRM, CASH_SESSION_CLOSE, REVERSAL_CONFIRM — through their own Actions (TASK-051 review R-02) | `tests/Feature/Audit/AuditViewsTest.php`, one test |
 | THR-11 named by its two cases, the remote URL refused for a photo and a logo (section 5) | `tests/Feature/Catalog/ProductPhotoTest.php`, `tests/Feature/Configuration/ChangeBusinessProfileTest.php`, one comment each |
 | TASK-051's merge (CE-50) | `docs/11-tasks/evidence/TASK-051.md` section 15 |
+| TASK-052's merge (CE-50; D-156, step 7) | `docs/11-tasks/evidence/TASK-052.md` section 10 |
+| `develop` merged into the branch (EXC-36): DECISIONS and OPEN_ITEMS resolved to `develop`'s text, which D-156 records as the same D-155 and a resolved T-48 | `1835db0` |
 
 ## 4. Checks
 
 | Check | Where | Date and time (WIB) | Duration | Result |
 | --- | --- | --- | --- | --- |
-| The command contract and the image checks on the candidate | CI run 46291686624 on `33a1b2e` | 30 Nov 2026 00:48 | 31 min 16 s (Command contract) | `PASS` |
+| The command contract and the image checks on the first draft's candidate | CI run 46291686624 on `33a1b2e` | 30 Nov 2026 00:48 | 31 min 16 s (Command contract) | `PASS`; superseded by run 46382397058 for every suite (TS-32, section 2) |
+| The command contract and the image checks on the corrected candidate: `composer validate`, `lint`, `analyse`, `test:unit` (1002), `test:race` (144); `npm run lint`, `typecheck`, `test:unit` (675), `build`, `test:e2e` (350 passed: UX01, UX02's automated part, L10N01's browser checks, RET02, OPEN01 and every other browser test); PostgreSQL (1/4) to (4/4); Image checks; Migration rehearsal; Restore rehearsal | CI run 46382397058 on `d8c10ac` | 30 Nov 2026 15:31 | 30 min 30 s (Command contract); Image checks 5 min 52 s | `PASS` |
+| TASK-052's pull request's final head, the same jobs | CI run 46377991477 on `bda4b99` | 30 Nov 2026 14:59 | 29 min 54 s (the run) | `PASS` |
 | Publication guard, preview of the working tree | Local, before checkpoint 1 | 30 Nov 2026 01:41 | under 1 min | `PASS`, no candidate |
 | Publication guard on checkpoint 1 | Local, `fe50d05` | 30 Nov 2026 01:42 | under 1 min | `PASS`, no candidate |
 | Fast run 1: `composer validate`, `lint`, `test:unit` (with `TraceabilityCoverageTest`), `npm run lint`, `typecheck`, `test:unit`, and the targeted files `ProductPhotoTest`, `ChangeBusinessProfileTest` | CI run 46296737856 on `fe50d05` | 30 Nov 2026 01:42 | 8 min 32 s | `PASS` |
@@ -53,6 +58,10 @@
 | Locally, PHP | — | — | — | `NOT_RUN`: no PHP outside the containers on this machine (D-108) |
 | The whole contract and the image checks on the pull request's final head | — | — | — | `NOT_RUN`, until the pull request (CE-44) |
 | Only `docs/` and `tests/` changed against the candidate | Local, `git diff --stat 33a1b2e HEAD` on `10f3493` | 30 Nov 2026 02:20 | under 1 min | `PASS`: 8 files, 4 under `docs/`, 4 under `tests/` |
+| The merge of `develop` (EXC-36): two conflicts, DECISIONS and OPEN_ITEMS, resolved to `develop`'s text; afterwards both files equal `develop`'s | Local, `git diff origin/develop` of the two files before `1835db0` | 30 Nov 2026 16:11 | under 1 min | `PASS`: no difference |
+| Only `docs/` and `tests/` changed against the corrected candidate | Local, `git diff --stat origin/develop` (`d8c10ac`) on the working tree of the resume's checkpoint | 30 Nov 2026 16:18 | under 1 min | `PASS`: 10 files, 6 under `docs/`, 4 under `tests/` |
+| Publication guard, preview of the working tree of the resume's checkpoint | Local | 30 Nov 2026 16:18 | under 1 min | `GUARD PREVIEW PASS`, no candidate |
+| Fast run 4, on the merged head: every check of the fast run, `TraceabilityCoverageTest` against D-156's TRACEABILITY and the targeted `AuditViewsTest`, `ProductPhotoTest` and `ChangeBusinessProfileTest` with TASK-052's channel allowlists | CI, on the resume's checkpoint | — | — | `NOT_RUN` at this record's commit; its result is recorded in the stop's commit |
 
 ### 4.1 Findings of the fast runs
 
@@ -82,11 +91,11 @@ Every item that an earlier Task's evidence left for TASK-044, with its severity 
 
 | ID | From | Item | Severity | Outcome |
 | --- | --- | --- | --- | --- |
-| C-01 | TASK-035 F-13 | UXI-182's hint for the Owner on UXP-303 while onboarding is ACTIVE (`catalog.product_create.zero_stock_help_onboarding`, approved in COPY_DECK) is not built: the page shows the general hint | S4; a departure from INTERACTION_INVENTORY (UX01) | Open: accepted provisionally as a known issue of the staging candidate, not for production (D-155, Q-2); its final disposition, a fix Task of change control (EXC-80, EXC-82) or a change control of the artifact by hash, is due before this Task is `DONE` (section 13) |
-| C-02 | TASK-035 F-17 | The shell mounts the page again when the width crosses 600 px, which empties a draft or an open dialog held in the page's memory | S4; no approved document requires a draft to survive it (UXA-02) | Open: accepted provisionally as a known issue of the staging candidate, not for production (D-155, Q-2); its final disposition, a fix Task that keeps the page mounted or a change control of the artifacts by hash, is due before this Task is `DONE` (section 13); TASK-046's DVT-13 measures it on the devices |
-| C-03 | TASK-034 R-10 | On UXP-203 a field kept only by its value unmounts when emptied, and the focus falls to the document (UXA-08) | S4; accessibility, the draft and its payload stay exact | Open: accepted provisionally as a known issue of the staging candidate, not for production (D-155, Q-2); its final disposition, a fix Task or a change control of ADAPTIVE_AND_ACCESSIBILITY by hash, is due before this Task is `DONE`, because UX02's final point is here too (AC-044-01, AC-044-02; section 13); UX02's manual part at TASK-046 |
+| C-01 | TASK-035 F-13 | UXI-182's hint for the Owner on UXP-303 while onboarding is ACTIVE (`catalog.product_create.zero_stock_help_onboarding`, approved in COPY_DECK) is not built: the page shows the general hint | S4; a departure from INTERACTION_INVENTORY (UX01) | Closed by TASK-052 (D-156), `PASS` on the corrected candidate (run 46382397058); D-155's provisional acceptance superseded |
+| C-02 | TASK-035 F-17 | The shell mounts the page again when the width crosses 600 px, which empties a draft or an open dialog held in the page's memory | S4; no approved document requires a draft to survive it (UXA-02) | Closed by TASK-052 (D-156), the Owner's ordered fix, `PASS` on the corrected candidate (run 46382397058); TASK-046's DVT-13 still measures it on the devices |
+| C-03 | TASK-034 R-10 | On UXP-203 a field kept only by its value unmounts when emptied, and the focus falls to the document (UXA-08) | S4; accessibility, the draft and its payload stay exact | Closed by TASK-052 (D-156), `PASS` on the corrected candidate (run 46382397058); UX02's manual part at TASK-046 |
 | C-04 | TASK-020 F-5 | Three texts of UXP-305 do not explain their state; COPY_DECK has no better text | S4; copy | For the next COPY_DECK change control (EXC-51) |
-| C-05 | TASK-037 F-2, OPEN_ITEMS T-48 | UXP-403 offers "Batalkan mutasi" of an OPENING while a restore hold waits, where UXI-228 says "not held"; RC-10 names no hold, and the data stay valid in both outcomes of the hold | S4; a departure from INTERACTION_INVENTORY (UX01) | Open: the Owner retains RC-10, so no new refusal (D-155, Q-3; T-48's server question closed); accepted provisionally as a known issue of the staging candidate, not for production (Q-2); the UX reconciliation, UXP-403 hiding the control during a hold by a fix Task, or UXI-228's "and not held" removed by a change control by hash, is due before this Task is `DONE` (section 13) |
+| C-05 | TASK-037 F-2, OPEN_ITEMS T-48 | UXP-403 offers "Batalkan mutasi" of an OPENING while a restore hold waits, where UXI-228 says "not held"; RC-10 names no hold, and the data stay valid in both outcomes of the hold | S4; a departure from INTERACTION_INVENTORY (UX01) | Closed by TASK-052 (D-156): UXP-403 hides the control while a hold waits, as UXI-228 says, and RC-10 is retained (D-155, Q-3); OPEN_ITEMS T-48 resolved; `PASS` on the corrected candidate (`ReversalPagesTest`, `reversal.spec.ts`, run 46382397058) |
 | C-06 | TASK-036 F-7, review R-06 | A reconciliation mismatch inside the migration job is not proven; only its clean path is (`ReleaseMigrateTest`) | S4; staging's first migration has no data, so the job cannot meet a mismatch on it | For TASK-045 (DB01, the migration job at its final point) |
 | C-07 | TASK-035 review R-06 | `onboarding.spec.ts` runs once per database: a local re-run on the same database fails at once | S4; CI starts a new environment for every run | Recorded; no change to the candidate |
 | C-08 | TASK-042 V-03 | UXP-612's open expander with a reason had no L5 proof | — | Closed by TASK-051: the third test of `audit.spec.ts` opens a cost correction with its reason by Enter, at 200 % zoom and at 320 px, with the axe checks |
@@ -96,7 +105,7 @@ Every item that an earlier Task's evidence left for TASK-044, with its severity 
 
 ## 7. Suites at the integrated final point (TS-30)
 
-Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 3). Environment: GitHub's hosted runner, the containers of the local environment, PostgreSQL 18.7 by digest. Commands: the command contract of TEST_STRATEGY section 7. Revision: the candidate `33a1b2e`, run 46291686624 (CI, on the push to `develop` of the Owner's squash merge). Every suite below is `PASS` in CI on the candidate for the cases that its Tasks built; `FINAL_PASS` is recorded at this Task's close, once the pull request's final head passes with the cases this Task adds and the staging part of section 9 has passed.
+Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 3). Environment: GitHub's hosted runner, the containers of the local environment, PostgreSQL 18.7 by digest. Commands: the command contract of TEST_STRATEGY section 7. Revision: the corrected candidate `d8c10ac`, run 46382397058 (CI, on the push to `develop` of TASK-052's squash merge), which replaces run 46291686624 on `33a1b2e` (TS-32, section 2). Every suite below is `PASS` in CI on the corrected candidate for the cases that its Tasks built; `FINAL_PASS` is recorded at this Task's close, once the pull request's final head passes with the cases this Task adds and the staging part of section 9 has passed.
 
 | Suites | Levels in CI | Staging part | State now |
 | --- | --- | --- | --- |
@@ -108,14 +117,14 @@ Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 
 | INV01 to INV03, OPEN01, STOCK01, FIN01 to FIN03 | L1 to L5 | — | `PASS` (CI, candidate) |
 | POS01 to POS04, PAYEXT01, CMD01, RET01, RET02 | L1 to L5 | — | `PASS` (CI, candidate) |
 | SESSION01 to SESSION10, CONFIG01, IDENTITY01 | L1 to L5 | — | `PASS` (CI, candidate) |
-| UX01, UX02 (automated part), L10N01 | L1, L5 | — | `PASS` (CI, candidate); UX01's findings C-01, C-02 and C-05 open (section 8) |
+| UX01, UX02 (automated part), L10N01 | L1, L5 | — | `PASS` (CI, corrected candidate); no departure left, C-01, C-02, C-03 and C-05 closed by TASK-052 (section 8) |
 
 ## 8. UX01, UX02, L10N01 and AUTH01 (scope items 3 and 4)
 
-- **UX01.** Every page of TRACEABILITY section 9.1 has its browser test (section 5), each at the widths of KEY_SCREENS section 4 and 1440 px, with its states, keyboard path and controls as its Task built them, all `PASS` on the candidate. Three departures from the approved artifacts are open: C-01, C-02 and C-05 (section 6). Nothing outside V1 looks active: the route inventory refuses any route outside V1 (`RouteInventoryTest`, AUTH01).
-- **UX02, automated part.** The axe checks, the 200 % zoom, the contrast and focus-ring measurement and the keyboard paths of every browser test, `PASS` on the candidate; the manual part is TASK-046's. C-03 is open.
-- **L10N01.** The translation keys check, `react/jsx-no-literals` and the COPY_DECK tests, `PASS` on the candidate.
-- **AUTH01, the complete capability matrix.** `CapabilityMatrixTest` tries every route of the router for a visitor, each role and the combined account, and every gate of CAP-01 to CAP-34; `RouteInventoryTest` ties every route to its gate — `PASS` on the candidate.
+- **UX01.** Every page of TRACEABILITY section 9.1 has its browser test (section 5), each at the widths of KEY_SCREENS section 4 and 1440 px, with its states, keyboard path and controls as its Task built them, all `PASS` on the corrected candidate (350 browser tests, run 46382397058). The three departures from the approved artifacts that UX01 found on `33a1b2e` — C-01, C-02 and C-05 — are removed by TASK-052, whose tests of each pass on `d8c10ac`; no control without behaviour and no other departure is recorded (section 6). Nothing outside V1 looks active: the route inventory refuses any route outside V1 (`RouteInventoryTest`, AUTH01).
+- **UX02, automated part.** The axe checks, the 200 % zoom, the contrast and focus-ring measurement and the keyboard paths of every browser test, `PASS` on the corrected candidate; C-03 is removed by TASK-052; the manual part is TASK-046's.
+- **L10N01.** The translation keys check, `react/jsx-no-literals` and the COPY_DECK tests, `PASS` on the corrected candidate; TASK-052's one key is COPY_DECK's approved `catalog.product_create.zero_stock_help_onboarding`.
+- **AUTH01, the complete capability matrix.** `CapabilityMatrixTest` tries every route of the router for a visitor, each role and the combined account, and every gate of CAP-01 to CAP-34; `RouteInventoryTest` ties every route to its gate — `PASS` on the corrected candidate. RP-403's new element `restoreHeld` is the Owner's alone, proven against the channel allowlist (`ReversalPagesTest`).
 
 ## 9. The staging part (scope item 2) — prepared, `BLOCKED`
 
@@ -123,11 +132,11 @@ No agent takes part in any step below (EXC-13). Each step that makes, reads or t
 
 | Step | Who | What | Waits for |
 | --- | --- | --- | --- |
-| 1 | The Owner | Authorizes the tag `v1.0.0-rc.1` on `33a1b2e` (REL-10) | Done: D-155, Q-1, 30 November 2026 |
+| 1 | The Owner | Authorizes the tag `v1.0.0-rc.1` on the corrected candidate `d8c10ac316b09f23151686e130ad9f7ace7efbb9` (REL-10), as a new decision (D-156). D-155's authorization on `33a1b2e` is deferred and never used | Open (section 14) |
 | 2 | The Owner, as operator | Pushes the annotated tag to GitHub; the release workflow builds the image once, runs the image checks and publishes it to the GitHub Container Registry under `v1.0.0-rc.1`; its run's summary gives the digest and the integrity report (C-10: a `denied` answer stops there) | Step 1 |
 | 3 | The Owner | STAGING-DEPLOY: authorizes the deployment of exactly that tag and digest to staging by RB-20, with his own decision for staging on each high or critical finding of that digest's scan still present; the development and CI acceptances do not count (RELEASE_PROCESS section 4; D-142) | Step 2's digest and scan |
 | 4 | The operator, no agent present | Staging's replacement storage key; staging's recovery key pair (BKP-20); RB-14 part F.1 | Step 3 |
-| 5 | The operator | RB-20 with the digest, the migration job applying the 22 migrations; RB-14 F.2 — E.1 to E.11, E.11 being the visitor's address; RB-21 | Step 4 |
+| 5 | The operator | RB-20 with the digest, the migration job applying the 22 migrations; RB-14 F.2 — E.1 to E.11, E.11 being the visitor's address; RB-21. On the shared server the deployment keeps clear of the other service's scheduled backup window (the Owner's note of 30 November 2026; RB-14 part F) | Step 4 |
 | 6 | The operator | S-3 and S-4 below, then the report | Step 5 |
 
 **S-3 — the headers through the proxy and the edge** (SEC01, AUTH02). From the operator's machine, with the gate's password typed when asked: `curl -sS -o /dev/null -D - -u <user> https://<STAGING>/login` shows `content-security-policy` exactly as SEC-HDR-03, with `'nonce-…'` in `script-src` and `style-src` and no `unsafe-inline` or `unsafe-eval`; `strict-transport-security`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy`, `x-frame-options: DENY` and `cross-origin-opener-policy: same-origin` (SEC-HDR-02); `x-robots-tag: noindex`. After a sign-in in the browser, an authenticated page's answer carries `cache-control` with `no-store`, and Cloudflare's `cf-cache-status`, if shown, is not `HIT`.
@@ -140,21 +149,21 @@ The report: the tag, the digest, the release run's number, the Owner's decisions
 
 | Criterion | State |
 | --- | --- |
-| AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | `BLOCKED`: `PASS` in CI on the candidate; the staging part of AUTH02 and SEC01 waits for section 9, and the cases this Task adds for the fast run and the final head |
-| AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `BLOCKED`: C-01, C-02 and C-05 stay departures in the build, and C-03 one from UXA-08. The Owner's provisional acceptance for staging (D-155, Q-2) does not meet the criterion, and only a change of the baseline would (section 13) |
-| AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5); no S1 or S2 (section 6) |
-| AC-044-04 The candidate, its tag and its digest recorded | The candidate recorded; the tag authorized (D-155, Q-1), not pushed yet; the tag and the digest `BLOCKED` on step 2 of section 9 |
+| AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | `BLOCKED`: `PASS` in CI on the corrected candidate (run 46382397058); the staging part of AUTH02 and SEC01 waits for section 9, and the cases this Task adds for the fast run and the final head |
+| AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `PASS` in CI on the corrected candidate (run 46382397058, section 8): C-01, C-02, C-03 and C-05 removed by TASK-052 (D-156), and nothing outside V1 active. Its `FINAL_PASS` is recorded with UX01's at this Task's close, on the pull request's final head (TS-30) |
+| AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5), to be confirmed on the merged head by fast run 4 (section 14); no S1 or S2 (section 6) |
+| AC-044-04 The candidate, its tag and its digest recorded | The corrected candidate `d8c10ac` recorded; the tag needs the Owner's new authorization on it (D-156), and the tag and the digest are `BLOCKED` on steps 1 and 2 of section 9 |
 
 ## 11. Definition of Done
 
 | Dimension | State | Reason |
 | --- | --- | --- |
 | Business | `BLOCKED` | Section 10 |
-| UI and UX | `BLOCKED` | C-01, C-02, C-03, C-05 accepted only provisionally for staging (D-155); their final disposition needs a change of the baseline (section 13) |
+| UI and UX | `PASS` (CI, corrected candidate) | UX01 and UX02's automated part on `d8c10ac`, the four departures removed by TASK-052 (D-156); UX02's manual part is TASK-046's |
 | Backend | `N/A` | No code: change control alone adds a fix (EXC-82) |
 | Database | `N/A` | No migration; the 22 of the candidate are listed in its release notes |
 | Security | `BLOCKED` | SEC01's and AUTH02's staging part; no agent reaches staging; no identity or secret in this evidence |
-| Data integrity | `PASS` (CI, candidate) | The races and failure injection of the suites, run 46291686624 |
+| Data integrity | `PASS` (CI, corrected candidate) | The races and failure injection of the suites, run 46382397058 |
 | Performance | `N/A` | PERF01 is TASK-048's |
 | Operations | `BLOCKED` | The operator's steps of section 9, prepared |
 | Verification | `BLOCKED` | The fast run, the review, the final head and the staging report |
@@ -206,3 +215,24 @@ The Owner answered on 30 November 2026. The tick resumed this Task with his note
 The tag can be pushed and staging deployed with the known issues, as D-155 allows. That changes nothing in A.
 
 The stop is made with this record committed on the branch; nothing is pushed by it, and fast run 3 on `10f3493` stays the last fast run (three of ten). The documents changed here are DECISIONS, OPEN_ITEMS, this evidence, the release notes and CURRENT_HANDOFF; they touch no test, so no check of section 4 is invalidated (CE-45).
+
+## 14. The resume under D-156 and the third stop
+
+The Owner chose the first route of section 13 (D-156): one corrective Task, TASK-052, run from a separate clone, which removed C-01, C-02, C-03 and C-05 and was merged as `d8c10ac` with CI green on `develop`; the clone's tick verified it and stopped with `BRANCH_EXISTS`. On his explicit authorization, which carried the facts of that merge, the tick resumed this Task in the main working tree (`RUN resume TASK-044`, resume 1 of 3, 30 November 2026 16:09 WIB), at effort High. His note also asks that the deployment on the shared server keep clear of the other service's scheduled backup window (section 9, step 5), and authorizes no tag publication, deployment or server access.
+
+| Step of D-156 | Done |
+| --- | --- |
+| 7: `develop` merged into the branch (EXC-36), every commit kept | `1835db0`, parents `4039841` and `d8c10ac`; the pushed `10f3493` and the local `7814a2f` and `4039841` kept |
+| 7: TASK-052's merge recorded (CE-50) | TASK-052 evidence section 10 |
+| 7: UX01, UX02 and every suite TASK-052 touches, on the corrected candidate (TS-32) | `PASS` in run 46382397058 on `d8c10ac` (sections 4, 7, 8); every result of `33a1b2e` superseded |
+| 7: the corrected candidate and its release notes | Section 1; the release notes rewritten for `d8c10ac` |
+| AC-044-02 | `PASS` in CI on the corrected candidate (section 10) |
+| This branch on the merged head | Fast run 4, on the checkpoint that carries this record (section 4) |
+
+**The stop.** Every remaining step needs the Owner's authorization or the operator's evidence, which his note makes a stop condition. The Task stops with `OWNER_DECISION` before its review, with nothing marked `FINAL_PASS`. Its open questions, in order:
+
+- **Q-5, the tag (REL-10; D-156).** Authorize `v1.0.0-rc.1` on the corrected candidate `d8c10ac316b09f23151686e130ad9f7ace7efbb9`, pushed by the Owner as operator. The publication guard has nothing new to scan, because the commit is on `develop` already. The release workflow then gives the image digest and its scan (section 9, step 2).
+- **Q-4, STAGING-DEPLOY** (D-155, unchanged). The Owner decides for staging on each high or critical finding of that digest's scan still present, once the digest and its scan exist. The scan gate's acceptances count for development and CI only (RELEASE_PROCESS section 4; D-142).
+- **The operator's steps 4 to 6** of section 9, with the backup window kept clear, then his report without any address, hostname or credential.
+
+When the report is in, the Task resumes. It records the report, the tag and the digest (AC-044-04) and the staging part of AUTH02 and SEC01 (AC-044-01). Then come its one review by `bk-reviewer-high` (CE-40), its record of `DONE` (CE-50) and its pull request, whose final head runs the whole command contract and the image checks.
