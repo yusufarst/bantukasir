@@ -18,7 +18,9 @@ Every check runs in CI, on GitHub's hosted runner, with the local environment's 
 | `npm run typecheck` | Local | 30 November, 12:42 | under 1 min | `NOT_RUN`: `tsc` is not installed natively (`'tsc' is not recognized`), nor ESLint or PHP; the fast run runs them |
 | Guard | Local, on `87afc6e` (checkpoint 1) | 30 November, 12:46 to 12:47 | about 1 min | `GUARD PASS`, no candidate |
 | `composer validate`, `lint`, `analyse`, `test:unit`; `npm run lint`, `typecheck`, `test:unit`; the changed PostgreSQL file `ReversalPagesTest` | Fast run 1, 46361909141 on `87afc6e` (checkpoint 1) | 30 November, 12:47 to 12:55 | 8 min 4 s for the job | `PASS`: every step |
-| The command contract, the browser suite, the image checks and the rehearsals | CI on the pull request's final head | — | — | `NOT_RUN` until then (CE-44) |
+| Guard | Local, on `b13cdde` (checkpoint 2, review R-01 and R-02) | 30 November, 13:45 to 13:48 | about 3 min | `GUARD PASS`, no candidate |
+| The same checks (`ReversalPagesTest` unchanged, reused); the lint and the typecheck of the two changed browser test files | Fast run 2, 46369015726 on `b13cdde` | 30 November, 13:48 to 13:54 | 5 min 51 s for the job | `PASS`: every step. Two fast runs of the ten of CE-46 |
+| The command contract, the browser suite — the new tests of `catalog.spec.ts`, `refund.spec.ts` and `reversal.spec.ts` among them — the image checks and the rehearsals | CI on the pull request's final head | — | — | `NOT_RUN` until then (CE-44) |
 
 ## 2. What was built (contract section 4.1)
 
@@ -70,10 +72,55 @@ Every check runs in CI, on GitHub's hosted runner, with the local environment's 
 | --- | --- |
 | Business | `NOT_RUN` — section 4 |
 | UI and UX | `NOT_RUN` — UXI-182, UXI-228 and UXA-08 as approved, and C-02 as the Owner ordered it; the final points of UX01 and UX02 are TASK-044's |
-| Backend | `NOT_RUN` — RP-403's one element; no command or refusal |
+| Backend | `PASS` at L4 in fast run 1 (`ReversalPagesTest`) — RP-403's one element; no command or refusal; RC-10 commits as built |
 | Database | N/A — no migration, no table |
-| Security | `NOT_RUN` — the element through the channel allowlist, the Owner's alone (`ReversalPagesTest`, `StockPagesTest`) |
+| Security | `PASS` at L4 in fast run 1 — the element through the channel allowlist, the Owner's alone (`ReversalPagesTest`); `StockPagesTest`'s channel check `NOT_RUN` until the final head |
 | Data integrity | N/A — writes no fact; RET02's payload unchanged (the refund test's payloads) |
 | Performance | N/A |
 | Operations | N/A |
-| Verification | `NOT_RUN` — the fast run, the review and the final head |
+| Verification | `NOT_RUN` — the fast runs `PASS` and the review `PASS` after its verification (section 7); the command contract, the browser suite and the image checks on the pull request's final head |
+
+## 7. Review (EXECUTION_CONTEXT CE-40)
+
+Self-review before the review: each item against the contract and its rule — UXI-182's hint and its key letter for letter against COPY_DECK, the Owner by CAP-15, the phase from RD-03 alone; the shell's one tree against the DOM of each width; the refund page's kept fields against R-10's five paths, the draft and the payload untouched; RP-403's element read without a lock, the Owner's alone, naming no backup, run or note, and RC-10, RP-411 and every refusal unchanged; no copy, command, refusal or migration added; no test weakened.
+
+Round 1, the independent adversarial review of class A, once:
+
+| | |
+| --- | --- |
+| Agent | `bk-reviewer-high`, model `claude-opus-5-5`, effort High, tools Read, Grep and Glob |
+| Package | `.git/bantukasir-executor/review/TASK-052/r1`, base `59a2174`, HEAD `87afc6e`, tree `7b92a43`; `--check` after the review: `UNCHANGED` |
+| Verdict | `FAIL`: 1 MUST-FIX, 1 SHOULD-FIX, 4 NOTE; no test run asked for |
+
+| ID | Class | Finding | Outcome |
+| --- | --- | --- | --- |
+| R-01 | MUST-FIX | AC-052-04 and contract section 7: no test rendered UXP-403 with `restoreHeld` true; the L4 test proved the prop, not that the page hides the control | Fixed (checkpoint 2, `b13cdde`): the L5 test of `reversal.spec.ts` (section 5), without a hold, with one and without one again, with the axe checks in the held state |
+| R-02 | SHOULD-FIX, AC-052-03 and refunds (D-133) | The Ctrl+Enter case was kept by the field's change too, so the page's keeping of the review's opener was never what kept it | Fixed (checkpoint 2): the first read again of the lines waits until the Owner has emptied the named amount, so that only its reason keeps it when the lines arrive; Ctrl+Enter, Escape, the focus back on it |
+| R-03 | NOTE | Fast run 1 not in the checks table | Fixed: section 1 |
+| R-04 | NOTE | The hint and a kept refund field measured only at 1440 px | Recorded in section 5: the existing tests that measure the same elements at the narrow widths and the zoom |
+| R-05 | NOTE | The review's opener stays past a read again, as it must for the focus | Accepted as read (C-3) |
+| R-06 | NOTE | TASK_PLAN, CURRENT_HANDOFF and TASK-044's row due at the record | Done in this record (CE-50) |
+
+Round 2, the targeted check of R-01's fix and its test, once (CE-40):
+
+| | |
+| --- | --- |
+| Agent | `bk-reviewer-high`, model `claude-opus-5-5`, effort High, mode verify |
+| Package | `.git/bantukasir-executor/review/TASK-052/r2`, HEAD `b13cdde`, previous r1; `--check` after it: `UNCHANGED` |
+| Verdict | `PASS`: R-01 and R-02 FIXED; no new finding |
+
+Outside its scope it pointed at a race of the refund test, in a line that the fixes did not touch: after the third refusal the test could empty the second amount before the lines of the third read again had arrived, which would fail the test now and then, never pass it falsely. Fixed in the record's commit, test only, since a test that fails sometimes is a defect (TS-08): each read again gives the second line a code of its own (`BKC-1` to `BKC-4`), and the test waits for that read's code before it acts. Its retest is the browser suite on the final head.
+
+## 8. Guard's candidates (CE-31; D-076, D-097, D-098)
+
+| Candidate | Where | Judgment |
+| --- | --- | --- |
+| — | Checkpoints 1 (`87afc6e`) and 2 (`b13cdde`) | No candidate: `GUARD PASS` (12:47, 13:48) |
+| — | `guard.sh --preview` of the record against `origin/develop` (30 November, 13:58) | No candidate: `GUARD PREVIEW PASS` |
+
+## 9. For later Tasks and the record
+
+- The merge of D-156's `ops/` pull request (CE-50): pull request #72, head `20775afbb752023af53d5a078776f2caf637f29d`, CI run 46339248588 passed; squash-merged by the Owner as `59a2174f402a6c2636cf372d6334b24d15722e7c` on `develop`; CI on `develop` run 46347112537 passed; verified by the clone's tick (CE-61) on 30 November at 12:24 WIB.
+- TASK-044's row is set `READY` by this record (D-156, step 4); TASK-052's own row `DONE`; the totals recounted (TASK_PLAN section 4). OPEN_ITEMS T-48 is resolved, its interface part by this Task.
+- After this Task's merge the clone's tick selects TASK-044 and stops with `BRANCH_EXISTS`, which ends the clone's loop (D-156, step 5). TASK-044 resumes in the main working tree on the Owner's instruction, at effort High (`bk-executor-high`); his note carries the facts of this merge, and TASK-044 records them as the final section "Merge" of this file (CE-50). It merges `develop` into its branch (EXC-36) and runs UX01, UX02, RET02, OPEN01 and the rest of its suites on the corrected candidate (TS-32).
+- UXP-411, reached by its address while a hold waits, still opens and RC-10 still commits (D-155, Q-3); this Task changes only UXP-403, as its contract says.

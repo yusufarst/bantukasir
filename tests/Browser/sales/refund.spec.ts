@@ -453,7 +453,7 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
                 const response = await route.fetch();
                 const body = (await response.json()) as { props: { lines?: PageLine[] } };
                 const lines = body.props.lines ?? [];
-                const extra: PageLine = { ...(lines[0] ?? {}), saleLineId: 2_000_000_001, lineNo: 2, name: second, sku: 'BKC-01', lineTotal: '20000', remainingAmount: reads === 0 ? '20000' : '0', remainingQuantity: '0' };
+                const extra: PageLine = { ...(lines[0] ?? {}), saleLineId: 2_000_000_001, lineNo: 2, name: second, sku: `BKC-${String(reads + 1)}`, lineTotal: '20000', remainingAmount: reads === 0 ? '20000' : '0', remainingQuantity: '0' };
 
                 reads += 1;
                 body.props.lines = [...lines.map((line) => ({ ...line, remainingAmount: '0', remainingQuantity: '0' })), extra];
@@ -546,6 +546,7 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
         await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
         await expect(bound).toBeVisible();
         await expect.poll(() => reads).toBe(2);
+        await expect(two).toContainText('BKC-2');
         await expect(two).toContainText('Sisa bisa dikembalikan: Rp0');
         await expect(firstQuantity).toHaveCount(0);
         await firstAmount.fill('');
@@ -557,6 +558,8 @@ test('the focus never falls to the document on the paths of TASK-034 review R-10
         await reviewButton(page).click();
         await review.getByRole('button', { name: /^Konfirmasi pengembalian/ }).click();
         await expect.poll(() => reads).toBe(3);
+        // The lines of the third read again have arrived: the second line's code says which read gave it.
+        await expect(two).toContainText('BKC-3');
         await expect(one.locator('.bk-error')).toContainText('Sisa bisa dikembalikan: Rp0');
         await secondAmount.fill('');
         await expect(secondAmount).toBeFocused();
