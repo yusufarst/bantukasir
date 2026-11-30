@@ -115,6 +115,80 @@ async function received(page: Page, product: { name: string; barcode: string }, 
     ]);
 }
 
+/**
+ * A page's first answer, the document, with its props changed before the page reads them: the JSON of
+ * Inertia's `<script data-page="…" type="application/json">`, written back with `<` escaped as the server
+ * writes it. Every other request goes on unchanged.
+ */
+async function documentProps(page: Page, path: string, change: (props: Record<string, unknown>) => void): Promise<void> {
+    await page.route(
+        (url) => url.pathname === path,
+        async (route) => {
+            if (route.request().resourceType() !== 'document') {
+                await route.fallback();
+
+                return;
+            }
+
+            const response = await route.fetch();
+            const html = await response.text();
+            const found = /(<script data-page="[^"]+" type="application\/json">)([\s\S]*?)(<\/script>)/.exec(html);
+
+            if (found === null) {
+                throw new Error('The page carries its props in a script element.');
+            }
+
+            const data = JSON.parse(found[2] ?? '') as { props: Record<string, unknown> };
+            change(data.props);
+            const json = JSON.stringify(data).replace(/</g, '\\u003c');
+            await route.fulfill({ response, body: html.replace(found[0], () => `${found[1] ?? ''}${json}${found[3] ?? ''}`) });
+        },
+    );
+}
+
+test('UXP-403 offers the Owner no "Batalkan mutasi" of an OPENING while a restore hold waits, and offers it without one (UXI-228; AC-052-04)', async ({ browser }) => {
+    // TASK-052 scope item 4: RP-403 gives the Owner whether a restore hold waits (`restoreHeld`, proven per
+    // role by ReversalPagesTest, L4). The database's onboarding state changes for good once started (G-26),
+    // so the page's answer for a receipt is given as RP-403 gives it for an OPENING while onboarding is
+    // ACTIVE — the type OPENING, the freeze on — with the hold waiting or not; the server is left unchanged.
+    const context = await contextAt(browser, WIDTHS[0]!);
+    const page = await context.newPage();
+    const watched = await watch(page);
+
+    await signedIn(context, page, 'Hendra');
+    const product = await newProduct(page);
+    await received(page, product, '2', '5000');
+    const entry = page.getByRole('main').getByRole('table').getByRole('row').filter({ hasText: product.name }).getByRole('link', { name: `Batalkan mutasi ${product.name}` });
+    const reverse = new URL((await entry.getAttribute('href')) ?? '', page.url()).pathname;
+    const movement = reverse.replace(/\/reverse$/, '');
+    let held = false;
+
+    await documentProps(page, movement, (props) => {
+        props.movement = { ...(props.movement as Record<string, unknown>), type: 'OPENING' };
+        props.postingFrozen = true;
+        props.restoreHeld = held;
+    });
+
+    for (const hold of [false, true, false]) {
+        held = hold;
+        await page.goto(movement);
+        await expect(page.getByRole('heading', { level: 1, name: 'Detail mutasi stok' })).toBeVisible();
+        const control = page.getByRole('main').getByRole('link', { name: 'Batalkan mutasi', exact: true });
+
+        if (hold) {
+            // While the hold waits: no control at all, neither a link nor a disabled button (UXI-228, "not held").
+            await expect(page.getByRole('main').getByText('Batalkan mutasi', { exact: true })).toHaveCount(0);
+            await checked(page);
+        } else {
+            // Without a hold, while onboarding is active: the correction of an onboarding entry, to UXP-411.
+            await expect(control).toHaveAttribute('href', new RegExp(`^${reverse}`));
+        }
+    }
+
+    expect(injected(watched.problems)).toEqual([]);
+    await context.close();
+});
+
 test('the Owner reverses a receipt from its line, reviewed with the password once, and lands on the REVERSAL', async ({ browser }) => {
     const context = await contextAt(browser, WIDTHS[0]!);
     const page = await context.newPage();

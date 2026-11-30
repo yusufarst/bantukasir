@@ -84,10 +84,10 @@ async function fitsNarrow(page: Page): Promise<void> {
 }
 
 /**
- * A draft page at the widths of fitsNarrow(), with its draft and then its review. The shell lays the compact
- * width out anew, which mounts the page again and so empties a draft held in the page's memory: a draft page
- * is never resized. At each width a tab of its own, in the same sign-in session, opens the page, enters the
- * draft and opens its review, each checked; it closes with nothing sent.
+ * A draft page at the widths of fitsNarrow(), with its draft and then its review. At each width a tab of its
+ * own, in the same sign-in session, opens the page, enters the draft and opens its review, each checked; it
+ * closes with nothing sent. Since TASK-052 the shell keeps the page mounted across the width classes, which
+ * refund.spec.ts proves with a draft and an open dialog (TASK-035 F-16, F-17).
  */
 async function draftFitsNarrow(context: BrowserContext, address: string, enter: (page: Page) => Promise<void>, review: string): Promise<void> {
     for (const width of [WIDTHS[4]!, WIDTHS[7]!]) {

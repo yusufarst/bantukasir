@@ -121,7 +121,7 @@ The status of record of every Task. Contracts: [tasks/](tasks/).
 | [TASK-041](tasks/TASK-041-owner-home-daily.md) | Owner home and daily summary | 8 | R | L | A | TASK-039, TASK-040, TASK-032 | — | `DONE` |
 | [TASK-042](tasks/TASK-042-audit-views.md) | Audit log and security log views | 8 | R | M | A | TASK-036, TASK-035 | — | `DONE` |
 | [TASK-043](tasks/TASK-043-performance-harness.md) | Performance harness and provisional dataset | 9 | V | M | B | TASK-041, TASK-042, TASK-038, TASK-014 | — | `DONE` |
-| [TASK-044](tasks/TASK-044-integrated-verification.md) | Release candidate and integrated verification | 9 | V | L | V | TASK-043, TASK-051 | OPERATOR, TARGET-STAGING, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY | `BLOCKED` |
+| [TASK-044](tasks/TASK-044-integrated-verification.md) | Release candidate and integrated verification | 9 | V | L | V | TASK-043, TASK-051 | OPERATOR, TARGET-STAGING, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY | `READY` |
 | [TASK-045](tasks/TASK-045-operations-verification.md) | Operations verification | 9 | V | L | V | TASK-044 | OPERATOR, TARGET-STAGING, G4-STORE | `TODO` |
 | [TASK-046](tasks/TASK-046-device-verification.md) | Device verification | 9 | V | M | V | TASK-044 | OPERATOR, TARGET-STAGING, DEVICES-AVAILABLE; before `DONE`: DEVICES | `TODO` |
 | [TASK-047](tasks/TASK-047-p7-change-control-2.md) | P7 change control, batch 2: device results | 9 | D | S | O | TASK-046 | before `DONE`: GATE-CC2 | `TODO` |
@@ -129,11 +129,11 @@ The status of record of every Task. Contracts: [tasks/](tasks/).
 | [TASK-049](tasks/TASK-049-release-readiness.md) | Release readiness: staging, UAT and first installation | 10 | R | L | V | TASK-045, TASK-047, TASK-048 | OPERATOR, TARGET, DEVICES, GATE-PUBLISH; before `DONE`: G1, G2, G3, G4-SEALED | `TODO` |
 | [TASK-050](tasks/TASK-050-production-pilot.md) | Production release, cutover and pilot acceptance | 10 | R | L | V | TASK-049 | OPERATOR, TARGET-PRODUCTION, G4-SEALED, RELEASE-AUTH, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY, PRODUCTION-DEPLOY, G4, RELEASE | `TODO` |
 | [TASK-051](tasks/TASK-051-audit-change-values.md) | Audit change values: COPY_DECK change control and their display | 8 | R | M | A | TASK-042 | before `DONE`: GATE-CC3 | `DONE` |
-| [TASK-052](tasks/TASK-052-ux01-corrections.md) | UX01 corrections: the four departures of TASK-044 | 9 | P | M | A | TASK-034, TASK-035, TASK-037 | — | `READY` |
+| [TASK-052](tasks/TASK-052-ux01-corrections.md) | UX01 corrections: the four departures of TASK-044 | 9 | P | M | A | TASK-034, TASK-035, TASK-037 | — | `DONE` |
 
-Totals: `TODO` 6; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 1; `VERIFYING` 0; `DONE` 44; `SUPERSEDED` 0.
+Totals: `TODO` 6; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 0; `VERIFYING` 0; `DONE` 45; `SUPERSEDED` 0.
 
-TASK-044 is `BLOCKED` by D-156, and the reason is that it waits for TASK-052 (D-156). It stopped in flight with `OWNER_DECISION`, and TASK-052 corrects C-01, C-02, C-03 and C-05, which AC-044-02 refuses. TASK-052's record sets it `READY` (EXECUTION_CONTEXT section 4). It then resumes on its own branch in the main working tree (CE-24); it is never started again (CE-23). TASK-052's `DONE`, verified after its merge, is a mandatory prerequisite of that resumption.
+TASK-044 was `BLOCKED` by D-156 while it waited for TASK-052 (D-156). It stopped in flight with `OWNER_DECISION`, and TASK-052 corrects C-01, C-02, C-03 and C-05, which AC-044-02 refuses. TASK-052's record sets it `READY` (EXECUTION_CONTEXT section 4; D-156, step 4), its dependencies TASK-043 and TASK-051 `DONE` and its gates OPERATOR, TARGET-STAGING and GATE-PUBLISH satisfied. It then resumes on its own branch in the main working tree on the Owner's instruction (CE-24); it is never started again (CE-23), so the clone's tick stops with `BRANCH_EXISTS` when it selects it (D-156, step 5). TASK-052's `DONE`, verified after its merge, is a mandatory prerequisite of that resumption.
 
 ## 5. Implementation sequence
 

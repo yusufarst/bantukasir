@@ -57,20 +57,22 @@ describe('the payout of the refund page', () => {
 // A line's fields after a bound refused (UI_STATES UXS-35; NAVIGATION_CONTRACTS UXP-203; the automated
 // reviewer's P2 finding on pull request #46): the lines read again may leave a line with nothing more to
 // refund, or to return, while the draft still holds what the Owner typed there, which its total and payload
-// still send. The field stays while the draft holds a value there or its reason stands, so that the Owner can
-// change it; without either, a field whose bound is nothing is not shown.
+// still send. The field stays while the draft holds a value there, its reason stands, or the page keeps it —
+// a field that the Owner changed, until the lines are read again, and the one from which he opened the review
+// (TASK-052 scope item 3; UXA-08) — so that the Owner can change it and the focus stays where he types; with
+// none of these, a field whose bound is nothing is not shown.
 
 const LINE: RefundLine = { saleLineId: 9, lineNo: 1, name: 'Pulpen Hitam', sku: 'PLP-01', unit: 'pcs', quantityPrecision: 0, quantity: '2', lineTotal: '20000', remainingAmount: '20000', remainingQuantity: '2' };
 
 describe('the fields of a line of the refund page', () => {
     it('show what remains, and no field whose bound is nothing on an empty draft', () => {
-        expect(showsAmount(EMPTY_LINE, LINE, false)).toBe(true);
-        expect(showsQuantity(EMPTY_LINE, LINE, false)).toBe(true);
-        expect(showsAmount(EMPTY_LINE, { ...LINE, remainingAmount: '0' }, false)).toBe(false);
-        expect(showsQuantity(EMPTY_LINE, { ...LINE, remainingQuantity: '0' }, false)).toBe(false);
+        expect(showsAmount(EMPTY_LINE, LINE, false, false)).toBe(true);
+        expect(showsQuantity(EMPTY_LINE, LINE, false, false)).toBe(true);
+        expect(showsAmount(EMPTY_LINE, { ...LINE, remainingAmount: '0' }, false, false)).toBe(false);
+        expect(showsQuantity(EMPTY_LINE, { ...LINE, remainingQuantity: '0' }, false, false)).toBe(false);
     });
 
-    it('keep an amount that no longer fits at its field until the Owner empties it and reviews again (UXS-35)', () => {
+    it('keep an amount that no longer fits at its field while the Owner empties it, and send nothing of it (UXS-35, review R-10)', () => {
         // The rest of the line's money refunded in another tab: read again after REFUND_BOUND_EXCEEDED, the
         // line has goods left only, and the draft still sends the amount typed.
         const read: RefundLine = { ...LINE, remainingAmount: '0' };
@@ -78,33 +80,35 @@ describe('the fields of a line of the refund page', () => {
 
         expect(draftTotal({ 9: typed }, [read])).toBe('20000');
         expect(draftLines({ 9: typed }, [read])).toEqual([{ saleLineId: 9, refundAmount: '20000', returnedSaleable: '0', returnedNotSaleable: '0' }]);
-        expect(showsAmount(typed, read, true)).toBe(true);
-        expect(showsAmount(typed, read, false)).toBe(true);
+        expect(showsAmount(typed, read, true, false)).toBe(true);
+        expect(showsAmount(typed, read, false, false)).toBe(true);
 
-        // Emptied while its reason stands, the field stays where the Owner types; with no reason at it — once
-        // reviewed again, or where the refusal names no reason there — it goes as soon as it is empty, and
-        // nothing of it is sent (review R-10).
+        // Emptied while its reason stands, or with no reason at it — once reviewed again, or where the
+        // refusal names no reason there — the field stays where the Owner types, because the page keeps
+        // the field he changed; nothing of it is sent (review R-10). Read again with nothing kept, it goes.
         const emptied: LineDraft = { ...typed, amount: null };
 
-        expect(showsAmount(emptied, read, true)).toBe(true);
-        expect(showsAmount(emptied, read, false)).toBe(false);
+        expect(showsAmount(emptied, read, true, false)).toBe(true);
+        expect(showsAmount(emptied, read, false, true)).toBe(true);
+        expect(showsAmount(emptied, read, false, false)).toBe(false);
         expect(draftTotal({ 9: emptied }, [read])).toBe('0');
         expect(draftLines({ 9: emptied }, [read])).toEqual([]);
     });
 
-    it('keep a quantity that no longer fits at its field, with its condition, as the amount (UXS-35)', () => {
+    it('keep a quantity that no longer fits at its field, with its condition, as the amount (UXS-35, review R-10)', () => {
         // The rest of the line's goods returned meanwhile: read again after RETURN_BOUND_EXCEEDED.
         const read: RefundLine = { ...LINE, remainingQuantity: '0' };
         const typed: LineDraft = { amount: null, quantity: '1', condition: 'SALEABLE' };
 
         expect(draftLines({ 9: typed }, [read])).toEqual([{ saleLineId: 9, refundAmount: '0', returnedSaleable: '1', returnedNotSaleable: '0' }]);
-        expect(showsQuantity(typed, read, true)).toBe(true);
-        expect(showsQuantity(typed, read, false)).toBe(true);
+        expect(showsQuantity(typed, read, true, false)).toBe(true);
+        expect(showsQuantity(typed, read, false, false)).toBe(true);
 
         const emptied: LineDraft = { ...typed, quantity: '' };
 
-        expect(showsQuantity(emptied, read, true)).toBe(true);
-        expect(showsQuantity(emptied, read, false)).toBe(false);
+        expect(showsQuantity(emptied, read, true, false)).toBe(true);
+        expect(showsQuantity(emptied, read, false, true)).toBe(true);
+        expect(showsQuantity(emptied, read, false, false)).toBe(false);
         expect(draftLines({ 9: emptied }, [read])).toEqual([]);
     });
 });

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Actions\Inventory\ConfirmReversal;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Harness\Channels\ChannelInspector;
@@ -17,7 +18,7 @@ use Tests\Harness\Fixtures\TokoContoh;
  * allowlist, the Owner's alone, every other kind of account refused; the exact inverse and the stock
  * now and after, never a cost; a movement that no reversal may cancel NOT_FOUND; its parameter an
  * allowlist; the reversal links of UXP-403 for every holder of CAP-14; and the Owner's alone of the
- * reversed lines and the onboarding freeze.
+ * reversed lines, the onboarding freeze and, since TASK-052, the restore hold that waits.
  */
 final class ReversalPagesTest extends DatabaseTestCase
 {
@@ -136,6 +137,45 @@ final class ReversalPagesTest extends DatabaseTestCase
         $this->as('Hendra');
         $links = (array) ($this->propsOf($this->get('/stock/movements/'.$reversal))['movement'] ?? []);
         $this->assertSame([$this->issue, null, null], [$links['reversesId'] ?? null, $links['reversedById'] ?? null, $links['source'] ?? null]);
+    }
+
+    public function test_while_a_restore_hold_waits_rp_403_tells_the_owner_alone_and_rp_411_and_rc_10_still_reverse_an_opening(): void
+    {
+        // TASK-052 scope item 4, AC-052-04 (UXI-228; D-072; D-155, Q-3; D-156): RP-403 gives the Owner alone,
+        // beside whether the freeze is on, one read-only element — whether a restore hold that OP-04 set waits
+        // for OP-05 — so that UXP-403 offers no "Batalkan mutasi" of an OPENING then; every other kind of
+        // account has neither. RC-10, RP-411 and every refusal of the server stay as built: while the hold
+        // waits RP-411 opens for the OPENING, and RC-10 commits its reversal.
+        TokoContoh::correctCost(TokoContoh::evidenceOf($this->receipt), '110000');
+        $book = TokoContoh::product('BUKU-01', ['name' => 'Buku Tulis']);
+        TokoContoh::startOnboarding();
+        $opening = TokoContoh::openingStock($book, '3');
+        $secrets = array_values(array_map(static fn (array $one): string => $one['password'], $this->people));
+        $this->as('Hendra');
+        $props = $this->propsOf($this->get('/stock/movements/'.$opening)->assertOk());
+        $this->assertSame([true, false], [$props['postingFrozen'] ?? null, $props['restoreHeld'] ?? null]);
+
+        $hold = $this->runtime()->table('onboarding_restore_holds')->insertGetId(['restored_state' => 'ACTIVE', 'recovery_epoch' => '\x00112233445566778899aabbccddeeff', 'set_at' => now()]);
+
+        foreach (['Hendra' => 'owner', 'Agus' => 'ops', 'Dewi' => 'combined'] as $person => $kind) {
+            $this->as($person);
+            // The receipt's movement holds every allowlisted prop of its page (SEC-CH-01).
+            $this->assertPageChannel($this->get('/stock/movements/'.$this->receipt)->assertOk(), $kind, $secrets);
+            $props = $this->propsOf($this->get('/stock/movements/'.$opening)->assertOk());
+            $this->assertSame($kind === 'owner' ? [true, true] : [null, null], [$props['postingFrozen'] ?? null, $props['restoreHeld'] ?? null], $person);
+        }
+
+        // RP-411 as built, and RC-10 commits the reversal of the OPENING while the hold waits (D-155, Q-3).
+        $this->as('Hendra');
+        $this->get('/stock/movements/'.$opening.'/reverse')->assertOk();
+        $this->postJson('/user/confirm-password', ['password' => $this->people['Hendra']['password']])->assertStatus(201);
+        $envelope = $this->envelope(['movementId' => $opening, 'reason' => 'Salah hitung'], ['operation' => ConfirmReversal::OPERATION, 'expected' => []]);
+        $reversal = self::number($this->postJson('/commands/reversal.confirm', $envelope)->assertStatus(201)->json('result.id'));
+        $this->assertSame([$opening, 'OPENING'], array_values((array) $this->observer()->table('reversals')->where('id', $reversal)->first(['original_movement_id', 'original_type'])));
+
+        // Reconciled by OP-05, the hold no longer waits.
+        $this->runtime()->table('onboarding_restore_reconciliations')->insert(['hold_id' => $hold, 'outcome' => 'NEVER_RELEASED', 'decided_by_user_id' => $this->people['Hendra']['id'], 'operator_note' => 'Belum pernah diakhiri', 'recorded_at' => now()]);
+        $this->assertFalse($this->propsOf($this->get('/stock/movements/'.$opening)->assertOk())['restoreHeld'] ?? null);
     }
 
     /**
