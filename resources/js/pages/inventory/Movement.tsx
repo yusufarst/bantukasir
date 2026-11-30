@@ -46,7 +46,9 @@ import {
 // OPENING, a RECEIPT or a MANUAL_ISSUE, disabled with its reason when it is reversed, while a
 // reversal of the user is uncertain, or for a RECEIPT or a MANUAL_ISSUE while the onboarding freeze
 // is on. For an OPENING while onboarding is active it is UXI-228, the correction of an onboarding entry
-// before the release (D-087), whose replacement UXP-412 then offers (RC-10 result; TASK-035).
+// before the release (D-087), whose replacement UXP-412 then offers (RC-10 result; TASK-035). It is not
+// offered for an OPENING while a restore hold waits for its reconciliation, as UXI-228 says ("while the
+// onboarding freeze is on and not held", D-072); RC-10 itself is unchanged (D-155, D-156; TASK-052).
 
 /** UXP-504 returns here. */
 const OPENER = 'movement';
@@ -88,12 +90,23 @@ interface CostEvidence {
     readonly corrections: number;
 }
 
-export default function Movement({ movement, costEvidence, postingFrozen }: { movement: Movement; costEvidence?: CostEvidence | null; postingFrozen?: boolean }) {
+export default function Movement({
+    movement,
+    costEvidence,
+    postingFrozen,
+    restoreHeld,
+}: {
+    movement: Movement;
+    costEvidence?: CostEvidence | null;
+    postingFrozen?: boolean;
+    /** The Owner's: whether a restore hold waits for its reconciliation (UXI-228; TASK-052). */
+    restoreHeld?: boolean;
+}) {
     const title = t('inventory.movement.title');
 
     return (
         <AppShell title={title} {...HISTORY_SHELL}>
-            <MovementPage title={title} movement={movement} costEvidence={costEvidence} postingFrozen={postingFrozen ?? false} />
+            <MovementPage title={title} movement={movement} costEvidence={costEvidence} postingFrozen={postingFrozen ?? false} restoreHeld={restoreHeld ?? false} />
         </AppShell>
     );
 }
@@ -132,14 +145,27 @@ function backOf(): { readonly href: string; readonly page: string } {
     return { href: opener !== null && path === HISTORY_PAGE ? `${path}${opener.search}` : HISTORY_PAGE, page: t('inventory.history.title') };
 }
 
-function MovementPage({ title, movement, costEvidence, postingFrozen }: { title: string; movement: Movement; costEvidence: CostEvidence | null | undefined; postingFrozen: boolean }) {
+function MovementPage({
+    title,
+    movement,
+    costEvidence,
+    postingFrozen,
+    restoreHeld,
+}: {
+    title: string;
+    movement: Movement;
+    costEvidence: CostEvidence | null | undefined;
+    postingFrozen: boolean;
+    restoreHeld: boolean;
+}) {
     const [back] = useState(backOf);
     // "Biaya disimpan. Laporan sudah dihitung ulang." after the success of UXP-504, and "Mutasi dibatalkan." after UXP-411, which lead here (UXS-04).
     const [note] = useState(takeSavedNote);
     const capabilities = usePage<SharedProps>().props.auth.user.capabilities;
     const corrects = capabilities.includes(CORRECT_CAPABILITY);
-    // UXI-227, the Owner's: shown for an OPENING, a RECEIPT or a MANUAL_ISSUE only (BR-INV-36).
-    const reverses = capabilities.includes(REVERSE_CAPABILITY) && REVERSIBLE_TYPES.includes(movement.type);
+    // UXI-227, the Owner's: shown for an OPENING, a RECEIPT or a MANUAL_ISSUE only (BR-INV-36); for an
+    // OPENING not while a restore hold waits (UXI-228; D-072).
+    const reverses = capabilities.includes(REVERSE_CAPABILITY) && REVERSIBLE_TYPES.includes(movement.type) && !(movement.type === 'OPENING' && restoreHeld);
     const link = movement.source === null ? null : movementSourceLink(movement.source);
 
     const items: KeyValue[] = [

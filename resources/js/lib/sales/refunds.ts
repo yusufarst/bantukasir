@@ -212,23 +212,26 @@ export function lineProblem(draft: LineDraft, line: RefundLine): { readonly quan
 
 /**
  * Whether a line shows "Uang dikembalikan": while money remains on it, and also while the draft holds an
- * amount there or a reason stands at the field. A bound refused reads the lines again, and an amount that
- * no longer fits — the rest of the line's money refunded meanwhile, say in another tab — still counts in
- * the draft and its payload, so it stands at its field for the Owner to change, with its reason where the
- * refusal names it; while that reason stands, the field stays as the Owner empties it. Emptied with no
- * reason at it, the field goes, as any whose bound is nothing (UI_STATES UXS-35; NAVIGATION_CONTRACTS
- * UXP-203; TASK-034 review R-10).
+ * amount there, a reason stands at the field, or the field is kept. A bound refused reads the lines again,
+ * and an amount that no longer fits — the rest of the line's money refunded meanwhile, say in another tab —
+ * still counts in the draft and its payload, so it stands at its field for the Owner to change, with its
+ * reason where the refusal names it (UI_STATES UXS-35; NAVIGATION_CONTRACTS UXP-203). The page keeps a
+ * field that the Owner changed until the lines are read again, and the field from which he opened the
+ * review until he opens it again, so that emptying it, or the review's return, never leaves the focus on the
+ * document (ADAPTIVE_AND_ACCESSIBILITY UXA-08; TASK-034 review R-10; TASK-052 scope item 3). Emptied and
+ * kept, it sends nothing. With none of these, a field whose bound is nothing is not shown.
  */
-export function showsAmount(draft: LineDraft, line: RefundLine, reasoned: boolean): boolean {
-    return compareMoney(line.remainingAmount, '0') > 0 || draft.amount !== null || reasoned;
+export function showsAmount(draft: LineDraft, line: RefundLine, reasoned: boolean, kept: boolean): boolean {
+    return compareMoney(line.remainingAmount, '0') > 0 || draft.amount !== null || reasoned || kept;
 }
 
 /**
  * Whether a line shows "Jumlah barang diretur" with its "Kondisi": while goods remain on it, and also while
- * the draft holds a quantity there or a reason stands at the field, as for the amount (UXS-35, UXP-203).
+ * the draft holds a quantity there, a reason stands at the field, or the field is kept, as for the amount
+ * (UXS-35, UXP-203, UXA-08).
  */
-export function showsQuantity(draft: LineDraft, line: RefundLine, reasoned: boolean): boolean {
-    return positive(line.remainingQuantity, line.quantityPrecision) || draft.quantity !== '' || reasoned;
+export function showsQuantity(draft: LineDraft, line: RefundLine, reasoned: boolean, kept: boolean): boolean {
+    return positive(line.remainingQuantity, line.quantityPrecision) || draft.quantity !== '' || reasoned || kept;
 }
 
 /** The money the draft refunds in all, the sum of its lines (G-06). */

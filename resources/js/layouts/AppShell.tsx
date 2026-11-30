@@ -588,10 +588,27 @@ export function ShellFrame({
         </main>
     );
 
-    if (compact) {
-        return (
-            <div className={'bk-app bk-app--compact'} data-layout={'none'}>
-                <div className={'bk-col'}>
+    // One tree at every width, so that crossing 600 px lays the frame out anew without mounting the page
+    // again: a draft or an open dialog held in the page's memory survives a turned phone, a narrowed window
+    // or a zoom to 400 % (TASK-035 F-17; TASK-052 scope item 2, by the Owner's order, D-156). Each part keeps
+    // its place among its siblings — the side navigation or the rail, then the column with the compact top
+    // bar, the banners and `main`, then the drawer — and a part that a width does not show leaves its place
+    // empty. The layout still follows the width (UXA-02, UXA-03).
+    return (
+        <div className={compact ? 'bk-app bk-app--compact' : 'bk-app'} data-layout={compact ? 'none' : layout}>
+            {compact ? null : (
+                <header className={layout === 'rail' ? 'bk-rail' : 'bk-sidenav'}>
+                    {layout === 'side' && brand !== null && <Brand brand={brand} />}
+                    {hasNav && (
+                        <nav className={'bk-nav'} aria-label={navLabel}>
+                            <NavList items={items} kind={layout} onNavigate={onNavigate} />
+                        </nav>
+                    )}
+                    <AccountMenu name={accountName} kind={layout} unresolved={unresolved} onNavigate={onNavigate} onSignOut={onSignOut} />
+                </header>
+            )}
+            <div className={'bk-col'}>
+                {compact ? (
                     <header className={'bk-topbar'}>
                         {hasNav ? (
                             <Button label={t('ux.nav.menu_open')} icon={'menu'} iconOnly={true} variant={'quiet'} aria-expanded={drawer} aria-haspopup={'dialog'} onClick={() => setDrawer(true)} />
@@ -601,36 +618,18 @@ export function ShellFrame({
                         <p className={'bk-topbar__title'}>{title}</p>
                         <AccountMenu name={accountName} kind={'top'} unresolved={unresolved} onNavigate={onNavigate} onSignOut={onSignOut} />
                     </header>
-                    {banners !== undefined && <aside className={'bk-banners'}>{banners}</aside>}
-                    {main}
-                </div>
-                {hasNav && (
-                    <Drawer open={drawer} onOpenChange={setDrawer} title={navLabel}>
-                        {brand !== null && <Brand brand={brand} />}
-                        <nav className={'bk-nav'} aria-label={navLabel}>
-                            <NavList items={items} kind={'side'} onNavigate={onNavigate} />
-                        </nav>
-                    </Drawer>
-                )}
-            </div>
-        );
-    }
-
-    return (
-        <div className={'bk-app'} data-layout={layout}>
-            <header className={layout === 'rail' ? 'bk-rail' : 'bk-sidenav'}>
-                {layout === 'side' && brand !== null && <Brand brand={brand} />}
-                {hasNav && (
-                    <nav className={'bk-nav'} aria-label={navLabel}>
-                        <NavList items={items} kind={layout} onNavigate={onNavigate} />
-                    </nav>
-                )}
-                <AccountMenu name={accountName} kind={layout} unresolved={unresolved} onNavigate={onNavigate} onSignOut={onSignOut} />
-            </header>
-            <div className={'bk-col'}>
+                ) : null}
                 {banners !== undefined && <aside className={'bk-banners'}>{banners}</aside>}
                 {main}
             </div>
+            {compact && hasNav ? (
+                <Drawer open={drawer} onOpenChange={setDrawer} title={navLabel}>
+                    {brand !== null && <Brand brand={brand} />}
+                    <nav className={'bk-nav'} aria-label={navLabel}>
+                        <NavList items={items} kind={'side'} onNavigate={onNavigate} />
+                    </nav>
+                </Drawer>
+            ) : null}
         </div>
     );
 }

@@ -179,6 +179,13 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
     const [review, setReview] = useState(false);
     const [checked, setChecked] = useState(false);
     const [sent, setSent] = useState<readonly number[]>([]);
+    // The fields that the page keeps (UXA-08; TASK-034 review R-10; TASK-052 scope item 3): each line field
+    // that the Owner changed, until the lines are read again, and the one from which he opened the review,
+    // until he opens it again — so that a field kept only by its value stays as he empties it, and the
+    // review, which removes the reason that kept a field, returns the focus to that field.
+    const [changed, setChanged] = useState<{ readonly lines: readonly RefundLine[]; readonly fields: readonly string[] }>({ lines, fields: [] });
+    const [opener, setOpener] = useState<string | null>(null);
+    const changedFields = changed.lines === lines ? changed.fields : [];
 
     const total = draftTotal(drafts, lines);
     const money = compareMoney(total, '0') > 0;
@@ -246,8 +253,21 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
         }
     }, [source, sessions]);
 
+    const lineFieldId = (line: RefundLine, field: string): string => `${ids}-${field}-${String(line.saleLineId)}`;
+    const kept = (fieldId: string): boolean => changedFields.includes(fieldId) || opener === fieldId;
+
     const change = (line: RefundLine, next: Partial<LineDraft>): void => {
         setDrafts((current) => ({ ...current, [line.saleLineId]: { ...(current[line.saleLineId] ?? EMPTY_LINE), ...next } }));
+
+        const touched = [...('amount' in next ? [lineFieldId(line, 'amount')] : []), ...('quantity' in next ? [lineFieldId(line, 'quantity')] : [])];
+
+        if (touched.length > 0) {
+            setChanged((current) => {
+                const held = current.lines === lines ? current.fields : [];
+
+                return { lines, fields: [...held, ...touched.filter((field) => !held.includes(field))] };
+            });
+        }
     };
 
     // The messages at the fields: after a first "Tinjau", the page's own checks (COPY_DECK section 16.1); a
@@ -256,7 +276,6 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
     const invalid = code === 'VALIDATION_FAILED';
     const fields: Readonly<Record<string, unknown>> = invalid && refusal !== null ? refusal.fields : {};
     const linesRefused = refusal === null ? new Map<number, Readonly<Record<string, unknown>>>() : refusedLines(refusal.lines, sent);
-    const lineFieldId = (line: RefundLine, field: string): string => `${ids}-${field}-${String(line.saleLineId)}`;
     const lineErrors = lines.map((line) => {
         const draft = drafts[line.saleLineId] ?? EMPTY_LINE;
         const own: { readonly quantity?: string; readonly condition?: string } = checked ? lineProblem(draft, line) : {};
@@ -276,9 +295,12 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
                 ? t('sales.refund.remaining_quantity', { jumlah: formatQuantity(paramText(refused, 'remainingQuantity') === '' ? line.remainingQuantity : paramText(refused, 'remainingQuantity'), line.quantityPrecision, line.unit) })
                 : undefined;
 
+        const fieldIds = { amount: lineFieldId(line, 'amount'), quantity: lineFieldId(line, 'quantity') };
+
         return {
             line,
-            fieldIds: { amount: lineFieldId(line, 'amount'), quantity: lineFieldId(line, 'quantity') },
+            fieldIds,
+            keeps: { amount: kept(fieldIds.amount), quantity: kept(fieldIds.quantity) },
             server,
             shown: { amount: amountBound ?? server.amount, quantity: quantityBound ?? own.quantity ?? server.quantity, condition: own.condition },
         };
@@ -326,6 +348,11 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
         setChecked(true);
 
         if (valid) {
+            // Ctrl+Enter from a line field: the field stays, though the review removes the reason that kept
+            // it, so that the review returns the focus to it (UXA-08, UXA-09).
+            const focused = document.activeElement?.id ?? '';
+
+            setOpener(lineErrors.some(({ fieldIds }) => fieldIds.amount === focused || fieldIds.quantity === focused) ? focused : null);
             drawer.startAgain();
             other.startAgain();
             setReview(true);
@@ -382,8 +409,8 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
             <CommandForm label={title}>
                 <Section title={t('sales.detail.lines')}>
                     <div className={'bk-stack'}>
-                        {lineErrors.map(({ line, fieldIds, shown }) => (
-                            <LineFields key={line.saleLineId} line={line} draft={drafts[line.saleLineId] ?? EMPTY_LINE} frozen={frozen} ids={fieldIds} errors={shown} onChange={(next) => change(line, next)} />
+                        {lineErrors.map(({ line, fieldIds, keeps, shown }) => (
+                            <LineFields key={line.saleLineId} line={line} draft={drafts[line.saleLineId] ?? EMPTY_LINE} frozen={frozen} ids={fieldIds} keeps={keeps} errors={shown} onChange={(next) => change(line, next)} />
                         ))}
                     </div>
                 </Section>
@@ -430,14 +457,16 @@ function RefundForm({ title, sale, lines, sessions }: RefundProps & { title: str
 /**
  * One line of the Sale (UXI-122): its product, what remains on it, "Uang dikembalikan" while money remains,
  * "Jumlah barang diretur" while goods remain, and "Kondisi" for the goods, never chosen by default. A field
- * whose bound was read again at nothing stays while the draft holds a value there or its reason stands, so
- * that the Owner can change what is now refused (UXS-35, UXP-203).
+ * whose bound was read again at nothing stays while the draft holds a value there, its reason stands or the
+ * page keeps it, so that the Owner can change what is now refused and the focus stays where he types
+ * (UXS-35, UXP-203, UXA-08).
  */
 function LineFields({
     line,
     draft,
     frozen,
     ids,
+    keeps,
     errors,
     onChange,
 }: {
@@ -446,11 +475,13 @@ function LineFields({
     frozen: boolean;
     /** The ids of the line's controls, which the summary of errors links to (UXS-05). */
     ids: { readonly amount: string; readonly quantity: string };
+    /** Whether the page keeps each field (TASK-034 review R-10). */
+    keeps: { readonly amount: boolean; readonly quantity: boolean };
     errors: { readonly amount: string | undefined; readonly quantity: string | undefined; readonly condition: string | undefined };
     onChange: (next: Partial<LineDraft>) => void;
 }) {
-    const amountShown = showsAmount(draft, line, errors.amount !== undefined);
-    const goodsShown = showsQuantity(draft, line, errors.quantity !== undefined);
+    const amountShown = showsAmount(draft, line, errors.amount !== undefined, keeps.amount);
+    const goodsShown = showsQuantity(draft, line, errors.quantity !== undefined, keeps.quantity);
     const conditions: readonly SegmentedOption<Condition>[] = [
         { value: 'SALEABLE', label: conditionWord('SALEABLE'), disabled: frozen },
         { value: 'NOT_SALEABLE', label: conditionWord('NOT_SALEABLE'), disabled: frozen },

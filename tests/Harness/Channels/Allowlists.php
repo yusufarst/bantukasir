@@ -213,8 +213,9 @@ final class Allowlists
             'history.rows.*.source.id', 'history.rows.*.source.at', 'history.nextCursor', 'history.previousCursor',
         ]],
         'inventory/Movement' => [
-            // The Owner's: whether the onboarding freeze is on, for "Batalkan mutasi" (UXI-227; TASK-026).
-            'owner' => [...self::MOVEMENT, 'costEvidence', 'costEvidence.evidenceId', 'costEvidence.status', 'costEvidence.total', 'costEvidence.zeroNote', 'costEvidence.corrections', 'postingFrozen'],
+            // The Owner's: whether the onboarding freeze is on, for "Batalkan mutasi" (UXI-227; TASK-026), and
+            // whether a restore hold waits, while which an OPENING's is not offered (UXI-228; TASK-052).
+            'owner' => [...self::MOVEMENT, 'costEvidence', 'costEvidence.evidenceId', 'costEvidence.status', 'costEvidence.total', 'costEvidence.zeroNote', 'costEvidence.corrections', 'postingFrozen', 'restoreHeld'],
             'ops' => self::MOVEMENT,
             'combined' => self::MOVEMENT,
         ],
