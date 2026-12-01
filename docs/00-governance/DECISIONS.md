@@ -3354,5 +3354,6 @@ The Owner gave this on 1 December 2026 in the host session of CE-03, as the note
   - TASK_PLAN section 3 (the states of STAGING-DEPLOY, RELEASE-AUTH's note and PRODUCTION-DEPLOY's checks) and section 4 (TASK-044 `DONE`, TASK-048 `READY`, the totals);
   - the candidate's release notes;
   - TASK-044's evidence;
+  - OPEN_ITEMS T-39 (c), resolved by the release run's first publication;
   - this log: D-154's merge, D-157 and the next free identifier;
   - CURRENT_HANDOFF, last.

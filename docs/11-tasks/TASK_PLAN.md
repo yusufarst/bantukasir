@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 the same day, after the independent review of the baseline; approved by the Owner with every Task (gate GATE-P11), and corrected for review finding R-1, under D-092 the same day; amended under D-101, 23 October 2026, for continuous execution: the introduction, sections 1, 5.1 and 6, and gate EXECUTOR; amended under D-137, 21 November 2026, by TASK-043: TASK-051 and gate GATE-CC3 added, sections 1 to 4, 5.1, 7, 8 and 10; gate GATE-CC3 approved under D-138, 22 November 2026, recorded by TASK-051; amended under D-156, 30 November 2026, by its `ops/` pull request: TASK-052 added, TASK-044 `BLOCKED` until TASK-052's record, sections 1, 2, 4, 5.1, 7, 8 and 10 |
+| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 the same day, after the independent review of the baseline; approved by the Owner with every Task (gate GATE-P11), and corrected for review finding R-1, under D-092 the same day; amended under D-101, 23 October 2026, for continuous execution: the introduction, sections 1, 5.1 and 6, and gate EXECUTOR; amended under D-137, 21 November 2026, by TASK-043: TASK-051 and gate GATE-CC3 added, sections 1 to 4, 5.1, 7, 8 and 10; gate GATE-CC3 approved under D-138, 22 November 2026, recorded by TASK-051; amended under D-156, 30 November 2026, by its `ops/` pull request: TASK-052 added, TASK-044 `BLOCKED` until TASK-052's record, sections 1, 2, 4, 5.1, 7, 8 and 10; amended under D-157, 1 December 2026, by TASK-044: section 3 (STAGING-DEPLOY's state, RELEASE-AUTH's note, PRODUCTION-DEPLOY's checks) |
 | Phase | P11 — Task planning, dependencies and execution specifications |
 | Replaces | `docs/11-tasks/legacy/11-BUILD-PLAN.md`, `docs/11-tasks/legacy/P11-BUILD-UNITS.md` and `docs/11-tasks/legacy/build-units/` (LEGACY — SUPERSEDED, [LEGACY_INDEX](../00-governance/LEGACY_INDEX.md) section 16); decision D-012 |
-| Decisions | D-012, D-031, D-066, D-088, D-090, D-091, D-092, D-094, D-095, D-096, D-097, D-098, D-099, D-100, D-101, D-137, D-138; FD-07, FD-08, FD-10 |
+| Decisions | D-012, D-031, D-066, D-088, D-090, D-091, D-092, D-094, D-095, D-096, D-097, D-098, D-099, D-100, D-101, D-137, D-138, D-156, D-157; FD-07, FD-08, FD-10 |
 | Related | [EXECUTION_CONTEXT](EXECUTION_CONTEXT.md), [DEPENDENCY_GRAPH](DEPENDENCY_GRAPH.md), [TRACEABILITY](TRACEABILITY.md), the Task contracts in [tasks/](tasks/), [TEST_STRATEGY](../08-testing/TEST_STRATEGY.md) |
 
 The implementation baseline of BantuKasir V1: 52 Tasks — the 50 of D-092, TASK-051 of D-137 and TASK-052 of D-156 — their dependencies, gates and status, the order in which to run them, and where every requirement, workflow, suite, route, table and control is built. Nothing here authorizes a Task: each one starts only on the Owner's explicit instruction ([EXECUTION_CONTEXT](EXECUTION_CONTEXT.md) EXC-10) or under the continuous execution of D-101 (EXECUTION_CONTEXT section 19), and none starts before gate GATE-P11.
@@ -133,7 +133,7 @@ The status of record of every Task. Contracts: [tasks/](tasks/).
 
 Totals: `TODO` 6; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 0; `VERIFYING` 0; `DONE` 45; `SUPERSEDED` 0.
 
-TASK-044 was `BLOCKED` by D-156 while it waited for TASK-052, which corrected C-01, C-02, C-03 and C-05, and resumed on its own branch after TASK-052's verified merge. It closes on the evidence of D-157, with its deferred staging checks carried to PRODUCTION-DEPLOY (section 3).
+TASK-044 was `BLOCKED` by D-156 while it waited for TASK-052, which corrected C-01, C-02, C-03 and C-05, and resumed on its own branch after TASK-052's verified merge. It closes on the evidence of D-157, with its deferred staging checks carried to PRODUCTION-DEPLOY (section 3). Its record, at its close, sets TASK-048 `READY`.
 
 ## 5. Implementation sequence
 

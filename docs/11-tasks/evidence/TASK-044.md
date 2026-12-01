@@ -6,7 +6,7 @@
 | Executor | `bk-executor-high`, Claude Opus 5.5 (`claude-opus-5-5`), effort High (EXECUTION_CONTEXT section 19) |
 | Instruction | Continuous execution, D-101 (CE-01); the tick's `RUN start TASK-044`, 30 November 2026 01:21 WIB, after the merge of pull request #71 (D-154); resumed at 02:26 WIB with D-155 (section 13), and at 16:09 WIB under D-156 steps 6 and 7 on the Owner's explicit authorization (section 14); resumed on 1 December 2026 at 14:49 WIB with D-157 (section 15) |
 | Branch and base | `task/TASK-044-integrated-verification` from `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033`; `develop` at `d8c10ac` merged into it by `1835db0` (EXC-36), every earlier commit kept |
-| State | Closed on the evidence obtained (D-157, section 15): the candidate `d8c10ac` tagged `v1.0.0-rc.1`, its digest deployed to staging under STAGING-DEPLOY and the operator's report recorded; the staging checks that D-157 defers are `NOT_RUN` — DEFERRED, carried to PRODUCTION-DEPLOY |
+| State | In flight, stopped before the review (section 16) on the npm advisory GHSA-ghv9-86vm-4v8m, outside the Task. D-157 recorded (section 15): the candidate `d8c10ac` tagged `v1.0.0-rc.1`, its digest deployed to staging under STAGING-DEPLOY and the operator's report recorded; the staging checks that D-157 defers are `NOT_RUN` — DEFERRED, carried to PRODUCTION-DEPLOY |
 
 ## 1. The candidate (AC-044-04, scope item 1)
 
@@ -69,6 +69,10 @@
 | The staging part: RB-14 E.1 to E.11, the migrations, staging's health, the Owner's bootstrap and sign-in, the first staging backup, RB-21 steps 2 and 3 | Staging, by the Owner as operator, the digest of section 1 | Before 1 Dec 2026 14:49 | — | `PASS` by operator report (D-157 item 1; section 9) |
 | RB-21 step 4 | Staging, by the operator | Same | — | PARTIAL: three status items green, two not verified; not `PASS` (D-157 item 2) |
 | S-3, S-4, RB-21 steps 5 and 6, RB-21 step 4's two unverified items, RB-02 in its populated staging form | — | — | — | `NOT_RUN` — DEFERRED (D-157 item 3), to PRODUCTION-DEPLOY |
+| Publication guard, preview of the working tree of D-157's checkpoint | Local | 1 Dec 2026 14:53 | under 1 min | `GUARD PREVIEW PASS`, no candidate |
+| Publication guard on D-157's checkpoint | Local, `3f381fd`, 2 commits | 1 Dec 2026 14:54 to 15:00 | about 7 min | `GUARD PASS`, no candidate |
+| Fast run 5: `composer validate`, `lint`, `analyse`, `test:unit` (with `GateProgressionTest`, `MigrationReviewTest` and `TraceabilityCoverageTest` against D-157's TASK_PLAN and DECISIONS); `npm run typecheck`, `test:unit`; the targeted files of the branch | CI run 46603230549 on `3f381fd` | 1 Dec 2026 15:01 | 7 min 31 s | `PASS`; five fast runs of ten |
+| Fast run 5: `npm run lint` | Same | Same | Same | `FAIL`, F-4: ESLint passed; the dependency audit refused a new critical advisory; the network tests after it did not run |
 
 ### 4.1 Findings of the fast runs
 
@@ -77,6 +81,7 @@
 | F-1 | PHPStan, `TraceabilityCoverageTest.php` line 112: "Offset 3 on non-empty-list<string> on left side of ?? always exists and is not nullable" (`nullCoalesce.offset`) | After the check of the final point's cell, PHPStan knows the row's earlier cells exist | Checkpoint 2: the suites' cell read without `??` |
 | F-2 | `AuditViewsTest::test_more_action_codes_…`: "audit/Activity is not a page that owner may open (Allowlists::PAGES)" | The channel check's fourth argument is a state of the page's allowlist; the test passed the action's name | Checkpoint 2: the state `changes`, as the test of "Perubahan" uses |
 | F-3 | Same test: "The props of audit/Activity for owner (SEC-CH-01). Failed asserting that two arrays are identical", the paths from `events.rows.*.changes.*.columns.*` on missing | The state `changes` is the full shape of a page holding every kind of row; a page filtered to one action holds only some of those kinds. F-2's assertion had stopped the test before it | Checkpoint 3: these pages read only their rows; the channel stays proven by the test of "Perubahan" |
+| F-4 | Fast run 5, `npm run lint`: "npm audit: high or critical advisories not accepted: cross-spawn: GHSA-ghv9-86vm-4v8m (critical) cross-spawn: Command injection on Windows when spawning batch files" (`scripts/checks/npm-audit.mjs`, exit 1) | A new advisory in npm's database against `cross-spawn` 7.0.6, a development dependency of ESLint (`package-lock.json`, `"dev": true`). Fast run 4 passed the same lockfile on 30 November 2026, and since then this branch changed only documents (`git diff --stat 810eaf2 3f381fd`: five files under `docs/`), so the cause is outside the Task. `develop` and every pull request meet it in `npm run lint` of the job `Command contract` | None within the Task: a fix is a dependency update of the lockfile or the Owner's acceptance of the risk in `scripts/checks/npm-audit-accepted.json` (empty today), neither in this contract (EXC-82; CE-42). The stop of section 16 |
 
 ## 5. TRACEABILITY against the evidence (scope item 5, AC-044-03)
 
@@ -107,7 +112,7 @@ Every item that an earlier Task's evidence left for TASK-044, with its severity 
 | C-07 | TASK-035 review R-06 | `onboarding.spec.ts` runs once per database: a local re-run on the same database fails at once | S4; CI starts a new environment for every run | Recorded; no change to the candidate |
 | C-08 | TASK-042 V-03 | UXP-612's open expander with a reason had no L5 proof | — | Closed by TASK-051: the third test of `audit.spec.ts` opens a cost correction with its reason by Enter, at 200 % zoom and at 320 px, with the axe checks |
 | C-09 | TASK-007 review R-31, F-10 | On RA-01 and RA-06 the CSRF check runs before the sign-in buckets, so a refused request is not counted | S4; the refusal stands either way | For the next change control of SECURITY_MODEL section 11 |
-| C-10 | TASK-014 F-3, OPEN_ITEMS T-39 (c) | `publish.sh` has never published: a first publication that the registry answers with `denied` stops there | — | Closed: the tag's release run 46401586377 built, checked and published the image (section 9, step 2) |
+| C-10 | TASK-014 F-3, OPEN_ITEMS T-39 (c) | `publish.sh` has never published: a first publication that the registry answers with `denied` stops there | — | Closed: the tag's release run 46401586377 built, checked and published the image (section 9, step 2); OPEN_ITEMS T-39 (c) RESOLVED |
 | C-11 | TASK-051 review R-02 | AUDIT01's events written by hand for most codes | — | Closed here: four more codes through their own Actions (section 3) |
 
 ## 7. Suites at the integrated final point (TS-30)
@@ -190,7 +195,7 @@ The staging runner that the Owner mentions was a local aid outside the repositor
 | Data integrity | `PASS` (CI, corrected candidate) | The races and failure injection of the suites, run 46382397058 |
 | Performance | `N/A` | PERF01 is TASK-048's |
 | Operations | `PASS` (operator report) | Section 9: the tag, the release, STAGING-DEPLOY and the deployment reported; RB-21 step 4 PARTIAL and steps 5 and 6 `NOT_RUN` — DEFERRED, their final evidence belonging to the staging verification of the `v1.0.0` digest (D-157) |
-| Verification | `PASS` | Fast runs, the review (section 16) and the operator's report; the whole contract on the pull request's final head before the merge (CE-41) |
+| Verification | `BLOCKED` | Fast run 5 red on F-4, outside the Task (section 16); the review, the record and the whole contract on the pull request's final head wait for the Owner's decision on it |
 
 ## 12. The stop for the Owner and the operator
 
@@ -278,3 +283,17 @@ The Owner approved D-157 on 1 December 2026 and resumed this Task with it as his
 | 7 and 8, unchanged; the shared server | Nothing changed; no agent reached the server |
 
 STAGING-DEPLOY is SATISFIED for this candidate's digest only (TASK_PLAN section 3). Nothing passed is run again: the candidate's run 46382397058 and fast run 4 stand. The documents changed here touch no test or code, except TASK_PLAN section 3 and DECISIONS, which `GateProgressionTest` and `MigrationReviewTest` read; fast run 5 covers them (section 4). The pull request's final head runs the whole command contract once (TS-30).
+
+## 16. The fourth stop: a new npm advisory (F-4)
+
+Fast run 5 (run 46603230549 on `3f381fd`, the checkpoint of D-157) passed every step but `npm run lint`, whose dependency audit refused GHSA-ghv9-86vm-4v8m, critical, in `cross-spawn` 7.0.6 (section 4.1, F-4). The advisory is new: fast run 4 passed the same lockfile, and the Task changed only documents since. It is not a defect of the Task, and it is not a runner fault, so a run again cannot cure it. It fails `npm run lint` on `develop` and on every pull request too, in the job `Command contract`, so TASK-044's final head could not pass the whole contract.
+
+Its cure is outside this contract: a dependency update changes the lockfile, which a verification Task does not do (EXC-82), and an acceptance of the risk is the Owner's (`scripts/checks/npm-audit-accepted.json`, whose header admits an entry only on his acceptance). The Task stops with `OWNER_DECISION` before its review (CE-42, CE-70), its work committed on the branch and its review not yet made.
+
+**The Owner's decision, the only open question:** how GHSA-ghv9-86vm-4v8m is settled on `develop`, for example:
+- **A.** A security update of `cross-spawn` to a release that fixes it, if one exists, by an `ops/` pull request from the separate clone, as D-143 updated six Composer packages; CI proves it there.
+- **B.** His acceptance of the advisory for development and CI only, with its reason, in `scripts/checks/npm-audit-accepted.json` by the same route: `cross-spawn` is a development dependency of ESLint (`"dev": true` in `package-lock.json`), and CI runs on Linux, while the advisory concerns batch files on Windows, where the Owner's machine runs ESLint.
+
+Either is recorded as the next free decision, D-158. After its merge with CI green on `develop`, the Task resumes (`state.sh resume`): it merges `develop` into its branch (EXC-36), takes one fast run, then its one review by `bk-reviewer-high`, its record of `DONE` (CE-50) with TASK-048 set `READY`, and its pull request. Nothing is `PASS` by this stop that was not, and D-157's records stand.
+
+The stop's commit records this section, F-4, fast run 5 and the documents of D-157 prepared for the record; it is not pushed, so fast run 5 on `3f381fd` stays the last fast run (five of ten).
