@@ -28,6 +28,11 @@ function menuButtonOf(element: HTMLElement): HTMLElement | null {
  * button too: the menu closes and its item leaves the page while the layer
  * opens, so when the remembered item is no longer connected the focus goes
  * back to the button that opened the menu (review finding R-22, D-103).
+ *
+ * The return comes late: Radix gives it in a timeout after the layer has left
+ * the page. A control that took the focus meanwhile, such as a field the
+ * person moved to as the layer closed, keeps it, and the late return never
+ * takes it away (UXA-08; TASK-052 R-10 path after "Kembali ubah").
  */
 function useOpener(): { remember: () => void; restore: (event: Event) => void } {
     const opener = useRef<HTMLElement | null>(null);
@@ -39,6 +44,14 @@ function useOpener(): { remember: () => void; restore: (event: Event) => void } 
             menuButton.current = opener.current === null ? null : menuButtonOf(opener.current);
         },
         restore: (event) => {
+            const current = document.activeElement;
+
+            if (current instanceof HTMLElement && current !== document.body && current.isConnected) {
+                event.preventDefault();
+
+                return;
+            }
+
             const target = [opener.current, menuButton.current].find((candidate) => candidate !== null && candidate.isConnected);
 
             if (target !== undefined && target !== null) {
