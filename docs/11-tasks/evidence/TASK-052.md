@@ -137,3 +137,15 @@ Fix cycle 1 (CE-42), on CI run 46371030502 of `ac99fc9`, failure 1 of 3:
 - TASK-044's row is set `READY` by this record (D-156, step 4); TASK-052's own row `DONE`; the totals recounted (TASK_PLAN section 4). OPEN_ITEMS T-48 is resolved, its interface part by this Task.
 - After this Task's merge the clone's tick selects TASK-044 and stops with `BRANCH_EXISTS`, which ends the clone's loop (D-156, step 5). TASK-044 resumes in the main working tree on the Owner's instruction, at effort High (`bk-executor-high`); his note carries the facts of this merge, and TASK-044 records them as the final section "Merge" of this file (CE-50). It merges `develop` into its branch (EXC-36) and runs UX01, UX02, RET02, OPEN01 and the rest of its suites on the corrected candidate (TS-32).
 - UXP-411, reached by its address while a hold waits, still opens and RC-10 still commits (D-155, Q-3); this Task changes only UXP-403, as its contract says.
+
+## 10. Merge
+
+Recorded by TASK-044 at its resume in the main working tree (CE-50; D-156, step 7), from the Owner's note and checked read-only with `gh`.
+
+| Item | Value |
+| --- | --- |
+| Pull request | #73, into `develop`, head `bda4b99a65e02dd5333ec8b6aa517833e298e3a3` |
+| CI on the head | Run 46377991477 (`ci`, `pull_request`), 30 November 2026 14:59 to 15:29 WIB: `success`, all eight jobs |
+| Merge | Squash commit `d8c10ac316b09f23151686e130ad9f7ace7efbb9` on `develop`, 30 November 2026 15:31 WIB, through the Owner's GitHub account (`mergedBy`, his account); the automated review's status at the merge is not in the Owner's note |
+| CI on `develop` at the merge | Run 46382397058 (`ci`, `push`, head `d8c10ac`), 15:31 to 16:01 WIB: `success`, all eight jobs; the browser suite 350 passed |
+| Verification | The clone's tick verified the merge (CE-61), `MERGE_VERIFIED` 30 November 2026 16:02:45 WIB, then selected TASK-044 and stopped with `BRANCH_EXISTS`, which ended the clone's loop (D-156, step 5) |

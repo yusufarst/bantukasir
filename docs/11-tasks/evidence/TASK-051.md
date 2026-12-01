@@ -161,3 +161,14 @@ Both fixes of cycle 1 held: `PostgreSQL (4/4)`, the browser suite in `Command co
 | CI-3 | Image checks, step "Build the release image and check it": "no high or critical finding is fixable, known to be exploited or without an accepted reason" — CVE-2026-121482, High, in `libssl3t64`, `openssl` and `openssl-provider-legacy` at 3.5.9-1~deb13u1, not fixed, not known to be exploited | A CVE published on 18 November 2026, after `develop` at `ccc02dd` passed its image checks; no change of this Task caused it, and no fix exists | Outside this Task's scope, so the cycle stopped for the Owner (`OWNER_DECISION`, 14:57). He decided D-139: the CVE accepted temporarily for development and CI only, at exactly that version, by `ops/` pull request #61, which he squash-merged as `832686c`; CI on `develop` run 45008420495 passed. This cycle merged `origin/develop` into the branch (EXC-36), with no change of its own to the accept list or the gate test |
 
 The merge's one conflict was in DECISIONS: both the row and the section of D-138 (this Task's) and of D-139 (develop's) are kept, D-138 first; the next free identifier is D-140, and the note that D-138 is recorded only on this branch is gone. COPY_DECK's blob at the merge is `83549cffd4ed741e4d7bcd29e25370c4d164fbf2`, the approved one. The production code of this Task did not change, so no verification of CE-42 is needed; the one targeted retest is the image checks and the whole contract on the merged head.
+
+## 15. Merge
+
+Recorded by TASK-044 (EXECUTION_CONTEXT CE-50), from the executor state and GitHub.
+
+| Item | Value |
+| --- | --- |
+| Pull request | #60, head `1b8dca00d6d64ac8c4a0572e03e157e906db5a81`; CI on the head run 45011936355 (`ci`, pull request) `PASS`, with the fast run 45011930439 and the release dry run 45011930386 |
+| Merge | Squash commit `41259aa29fbc55c2f5d889ca9f7013f7710b5a24` on `develop`, the tick's merge under D-105 (CE-60) on 22 November 2026, 17:59 WIB, the automated review's status DONE |
+| CI on `develop` at the merge | Run 45015070217 `PASS`, verified by the tick at 18:44 WIB (CE-61) |
+| After it | No Task was `READY` (gate TARGET); TASK-044 became `READY` by D-154, and starts after pull request #71 |

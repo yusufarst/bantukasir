@@ -5,6 +5,7 @@ namespace Tests\Feature\Audit;
 use App\Actions\Access\AnonymizeAccount;
 use App\Actions\Access\DeactivateAccount;
 use App\Actions\Catalog\CreateCategory;
+use App\Actions\Catalog\UpdateProduct;
 use App\Actions\Commands\CommandAction;
 use App\Actions\Commands\CommandContext;
 use App\Domain\Commands\Envelope;
@@ -312,6 +313,89 @@ final class AuditViewsTest extends DatabaseTestCase
         foreach ([$column.'cost', $field.'cost"', '"3500"', '"3000"', 'rahasia'] as $secret) {
             $this->assertStringNotContainsString($secret, $read, $secret);
         }
+    }
+
+    public function test_more_action_codes_carry_their_approved_rows_from_the_events_their_own_actions_write(): void
+    {
+        // AUDIT01 at its final point (TASK-044; TASK-051 review R-02; COPY_DECK section 11.15.3, ACV-01 to ACV-04):
+        // PRODUCT_EDIT, ADJUSTMENT_CONFIRM, CASH_SESSION_CLOSE and REVERSAL_CONFIRM, each written by its own Action
+        // and never by hand, carry exactly the rows that section 11.15.3 names, so that a key an Action renames
+        // later drops no row of "Perubahan" silently; the Owner-only cells and rows reach the Owner alone (ACV-02).
+        $category = TokoContoh::category('Alat Tulis');
+        $pen = TokoContoh::product('PEN-05', ['name' => 'Pulpen Hijau', 'categoryId' => $category, 'sellingPrice' => '5000']);
+        $this->ownerRuns(UpdateProduct::class, [
+            'productId' => $pen,
+            'name' => 'Pulpen Hijau Tua',
+            'categoryId' => $category,
+            'brand' => null,
+            'baseUnit' => 'pcs',
+            'quantityPrecision' => 0,
+            'sellingPrice' => '5000',
+            'minimumStock' => '3',
+        ], ['productVersion' => self::number($this->observer()->table('products')->where('id', $pen)->value('version'))]);
+        TokoContoh::receive([['productId' => $pen, 'quantity' => '10', 'cost' => ['status' => 'KNOWN', 'amount' => '3000']]], 'NOTA-10');
+        TokoContoh::adjust([['productId' => $pen, 'direction' => 'DECREASE', 'quantity' => '2']], 'Hitung fisik bulanan', 'HIT-07', 'REF-07');
+        $session = TokoContoh::openSession('Rina', TokoContoh::register('LACI-1', 'Laci 1'), '50000');
+        TokoContoh::sell('Rina', $session, [['productId' => $pen, 'quantity' => '1']]);
+        TokoContoh::closeSession($session);
+        $book = TokoContoh::product('BUK-01', ['name' => 'Buku Tulis', 'categoryId' => $category]);
+        TokoContoh::reverse(TokoContoh::movementOf(TokoContoh::receive([['productId' => $book, 'quantity' => '4', 'cost' => ['status' => 'KNOWN', 'amount' => '2000']]], 'NOTA-11')), 'Salah catat');
+
+        $field = 'audit.change.field.';
+        $column = 'audit.change.column.';
+        $this->as('Hendra');
+        $owner = [];
+
+        foreach (['PRODUCT_EDIT', 'ADJUSTMENT_CONFIRM', 'CASH_SESSION_CLOSE', 'REVERSAL_CONFIRM'] as $action) {
+            // The page's channel is proven with every kind of row by the test of "Perubahan" above; a page of one
+            // action holds only some of those kinds, so here only its rows are read.
+            $page = $this->get(self::ACTIVITY.'?'.self::ON_DAY.'&action='.$action)->assertOk();
+            $rows = $this->rowsIn($this->propsOf($page), 'events');
+            $this->assertCount(1, $rows, $action);
+            $owner[$action] = self::shortChanges($rows[0]['changes'] ?? null);
+        }
+
+        // PRODUCT_EDIT: a change row for each field the event names as changed, in the order of section 11.15.3;
+        // the price's change is PRICE_CHANGE's, and the stock minimum takes the product's unit and precision.
+        $this->assertSame([[$field.'name', 'text:Pulpen Hijau', 'text:Pulpen Hijau Tua'], [$field.'min_stock', 'quantity:0 pcs/0', 'quantity:3 pcs/0']], $owner['PRODUCT_EDIT']);
+
+        // ADJUSTMENT_CONFIRM: the count reference, the line count and the table, its quantity signed and its cost
+        // the Owner's; the reason stays under "Alasan".
+        $adjustment = $owner['ADJUSTMENT_CONFIRM'];
+        $this->assertSame([[$field.'count_reference', 'text:HIT-07'], [$field.'line_count', 'count:1']], array_slice($adjustment, 0, 2));
+        $this->assertSame([$field.'lines', [$column.'product', $column.'quantity', $column.'cost']], array_slice((array) ($adjustment[2] ?? []), 0, 2));
+        $line = (array) (((array) (((array) ($adjustment[2] ?? []))[2] ?? []))[0] ?? []);
+        $this->assertSame(['text:Pulpen Hijau Tua', 'signed:-2 pcs/0'], array_slice($line, 0, 2));
+        $this->assertMatchesRegularExpression('/^cost:[1-9][0-9]*(\.[0-9]+)?$/', self::text($line[2] ?? null));
+        $this->assertCount(3, $adjustment);
+
+        // CASH_SESSION_CLOSE: the eight rows of the close by its responsible user, the variance with its word.
+        $this->assertSame([
+            [$field.'register', 'text:LACI-1'],
+            [$field.'opening_cash', 'money:50000'],
+            [$field.'sale_count', 'count:1'],
+            [$field.'cash_payments', 'money:5000'],
+            [$field.'transfer_payments', 'money:0'],
+            [$field.'expected_cash', 'money:55000'],
+            [$field.'physical_cash', 'money:55000'],
+            [$field.'variance', 'variance:0'],
+        ], $owner['CASH_SESSION_CLOSE']);
+
+        // REVERSAL_CONFIRM: the type and quantity reversed, the inverse quantity, and the marks cleared, the Owner's.
+        $this->assertSame([
+            [$field.'reversed_type', 'labels:inventory.type.receipt'],
+            [$field.'reversed_quantity', 'signed:4 pcs/0'],
+            [$field.'inverse_quantity', 'signed:-4 pcs/0'],
+            [$field.'marks_cleared', 'count:0'],
+        ], $owner['REVERSAL_CONFIRM']);
+
+        // The read for a reader who is not the Owner: the same rows without the cost column of the adjustment and
+        // without the marks cleared of the reversal (ACV-02).
+        $filters = ['from' => null, 'to' => null, 'user' => null, 'product' => null, 'session' => null, 'reference' => null, 'after' => null, 'before' => null, 'perPage' => 25];
+        $staffAdjustment = self::shortChanges((app(ActivityLog::class)->list([...$filters, 'action' => 'ADJUSTMENT_CONFIRM'], false)['rows'][0] ?? [])['changes'] ?? null);
+        $this->assertSame([$field.'lines', [$column.'product', $column.'quantity'], [['text:Pulpen Hijau Tua', 'signed:-2 pcs/0']]], $staffAdjustment[2] ?? null);
+        $staffReversal = self::shortChanges((app(ActivityLog::class)->list([...$filters, 'action' => 'REVERSAL_CONFIRM'], false)['rows'][0] ?? [])['changes'] ?? null);
+        $this->assertSame(array_slice($owner['REVERSAL_CONFIRM'], 0, 3), $staffReversal);
     }
 
     public function test_the_owner_filters_the_security_log_by_date_type_and_user_with_pages_both_ways(): void

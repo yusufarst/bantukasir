@@ -40,7 +40,7 @@ How a revision of BantuKasir reaches staging and production, how its migrations 
 ## 3. Versions and candidates
 
 - Versions are `vMAJOR.MINOR.PATCH`; `v1.0.0` is the first production release of V1. PATCH: fixes without a schema change; MINOR: features or additive and expand migrations; MAJOR: a release that removes a capability or contracts the schema in a way an older image cannot use.
-- A release candidate is one commit on `develop` (ADR-011 item 3) whose CI checks pass and whose release notes list every change, every migration with its class and every Task it closes.
+- A release candidate is one commit on `develop` (ADR-011 item 3) whose CI checks pass and whose release notes list every change, every migration with its class and every Task it closes. The release notes of each candidate and release are `docs/10-release/release-notes/<tag>.md` (TASK-044).
 - **The candidate tag** is `vMAJOR.MINOR.PATCH-rc.N`, N from 1, for example `v1.0.0-rc.1`: the version it would become, for staging (TASK-044). Its commit is on `develop` or `main`; a release tag's commit is on `main`. The release workflow refuses every other tag or commit (`scripts/release/check-tag.sh`; TASK-014).
 
 ## 4. Release candidate checks and the integrity report

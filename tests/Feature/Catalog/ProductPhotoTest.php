@@ -175,6 +175,7 @@ final class ProductPhotoTest extends DatabaseTestCase
             'too many pixels' => [UploadedFile::fake()->createWithContent('foto.png', TestImages::pngClaiming(6000, 4001)), 'ux.validation.upload.too_many_pixels', ['jumlah' => 24]],
             'too large' => [UploadedFile::fake()->createWithContent('foto.png', TestImages::png().str_repeat("\x00", 8 * 1024 * 1024)), 'ux.validation.upload.too_large', ['ukuran' => '8 MB']],
             'truncated' => [UploadedFile::fake()->createWithContent('foto.png', substr(TestImages::png(), 0, 40)), 'ux.validation.upload.unreadable', []],
+            // A URL in place of the file is refused as unreadable: no upload is imported from a URL (THR-11, SEC01).
             'remote url' => ['https://contoh.test/foto.png', 'ux.validation.upload.unreadable', []],
         ] as $case => [$photo, $key, $params]) {
             $response = $this->postPhoto($photo)->assertStatus(422);
