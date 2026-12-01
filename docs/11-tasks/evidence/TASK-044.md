@@ -4,9 +4,9 @@
 | --- | --- |
 | Task | [TASK-044](../tasks/TASK-044-integrated-verification.md) — Release candidate and integrated verification; review class V |
 | Executor | `bk-executor-high`, Claude Opus 5.5 (`claude-opus-5-5`), effort High (EXECUTION_CONTEXT section 19) |
-| Instruction | Continuous execution, D-101 (CE-01); the tick's `RUN start TASK-044`, 30 November 2026 01:21 WIB, after the merge of pull request #71 (D-154); resumed at 02:26 WIB with D-155 (section 13), and at 16:09 WIB under D-156 steps 6 and 7 on the Owner's explicit authorization (section 14) |
+| Instruction | Continuous execution, D-101 (CE-01); the tick's `RUN start TASK-044`, 30 November 2026 01:21 WIB, after the merge of pull request #71 (D-154); resumed at 02:26 WIB with D-155 (section 13), and at 16:09 WIB under D-156 steps 6 and 7 on the Owner's explicit authorization (section 14); resumed on 1 December 2026 at 14:49 WIB with D-157 (section 15) |
 | Branch and base | `task/TASK-044-integrated-verification` from `33a1b2e63cdb7859f8ef6eb9d1819464b7f78033`; `develop` at `d8c10ac` merged into it by `1835db0` (EXC-36), every earlier commit kept |
-| State | In flight, stopped before the review (section 14): UX01's departures removed by TASK-052 and AC-044-02 met in CI on the corrected candidate `d8c10ac`; the candidate's tag, STAGING-DEPLOY and the operator's steps wait for the Owner and the operator |
+| State | Closed on the evidence obtained (D-157, section 15): the candidate `d8c10ac` tagged `v1.0.0-rc.1`, its digest deployed to staging under STAGING-DEPLOY and the operator's report recorded; the staging checks that D-157 defers are `NOT_RUN` — DEFERRED, carried to PRODUCTION-DEPLOY |
 
 ## 1. The candidate (AC-044-04, scope item 1)
 
@@ -15,8 +15,9 @@
 | Commit | `d8c10ac316b09f23151686e130ad9f7ace7efbb9`, the corrected candidate of D-156: `develop` at TASK-052's squash merge (pull request #73). The first draft's `33a1b2e`, the head of `develop` at this Task's start, is superseded; its tag was deferred by D-156 and never pushed | `git rev-parse origin/develop`; `gh pr view 73` |
 | Its CI | Run 46382397058, workflow `ci`, push to `develop`, 30 November 2026 15:31 to 16:01 WIB: all eight jobs `PASS` — Command contract (30 min 30 s; `composer test:unit` 1002 tests, `test:race` 144, `npm run test:unit` 675, the browser suite 350 passed in 18.5 min), PostgreSQL (1/4) to (4/4), Image checks, Migration rehearsal, Restore rehearsal | `gh run view 46382397058` |
 | Release notes | [`docs/10-release/release-notes/v1.0.0-rc.1.md`](../../10-release/release-notes/v1.0.0-rc.1.md), rewritten for `d8c10ac`: 45 Tasks closed, the `ops/` changes to #72, 22 migrations all `additive`, the four departures corrected | This Task |
-| Tag | `v1.0.0-rc.1`, a candidate tag that `scripts/release/check-tag.sh` accepts on a commit of `develop`. D-155's authorization on `33a1b2e` is deferred by D-156 and was never used; the tag on `d8c10ac` needs the Owner's own authorization as a new decision (REL-10; D-156) — `BLOCKED` on it. No tag is on `origin` (`git ls-remote --tags origin`, 30 November 2026 16:13 WIB); no agent has a way to push a tag (CE-01, CE-30) | RELEASE_PROCESS section 3 |
-| Image digest | None yet: the release workflow reports it when the tag is pushed — `BLOCKED` on the tag | `.github/workflows/release.yml` |
+| Tag | `v1.0.0-rc.1`, annotated (object `45aade7263801ab600d1655202157a7186129418`) on `d8c10ac316b09f23151686e130ad9f7ace7efbb9`, authorized by the Owner (Q-5, REL-10) and pushed by him as operator; no agent pushed it (CE-01, CE-30). D-155's authorization on `33a1b2e` was never used | `git ls-remote --tags origin`, 1 December 2026 14:51 WIB; D-157 item 1 |
+| Release run | 46401586377, `v1.0.0-rc.1 release`, green: "Build, check and publish the release image" in 7 min 38 s | `gh run view 46401586377` |
+| Image digest | `sha256:4dd4a3965802320b95ea9e7241ee626e2c9a79edc620ce75c3ad6b5bffc9e518`, by the Owner's report as operator | D-157 item 1 |
 
 ## 2. Readings and technical choices
 
@@ -63,6 +64,11 @@
 | Publication guard, preview of the working tree of the resume's checkpoint | Local | 30 Nov 2026 16:18 | under 1 min | `GUARD PREVIEW PASS`, no candidate |
 | Fast run 4, on the merged head: every check of the fast run, `TraceabilityCoverageTest` against D-156's TRACEABILITY and the targeted `AuditViewsTest`, `ProductPhotoTest` and `ChangeBusinessProfileTest` with TASK-052's channel allowlists | CI run 46390564630 on `810eaf2`, the resume's checkpoint | 30 Nov 2026 16:26 | 9 min 33 s | `PASS`: every step; four fast runs of ten |
 | Publication guard on the resume's checkpoint | Local, `810eaf2`, 4 commits | 30 Nov 2026 16:19 to 16:25 | about 6 min | `GUARD PASS`, no candidate |
+| The tag on `origin` names the candidate | Local, `git ls-remote --tags origin` | 1 Dec 2026 14:51 | under 1 min | `PASS`: `v1.0.0-rc.1` peels to `d8c10ac` |
+| The release run of the tag | GitHub, `gh run view 46401586377` (read only) | 1 Dec 2026 14:52 | under 1 min | `PASS`: the one job green in 7 min 38 s |
+| The staging part: RB-14 E.1 to E.11, the migrations, staging's health, the Owner's bootstrap and sign-in, the first staging backup, RB-21 steps 2 and 3 | Staging, by the Owner as operator, the digest of section 1 | Before 1 Dec 2026 14:49 | — | `PASS` by operator report (D-157 item 1; section 9) |
+| RB-21 step 4 | Staging, by the operator | Same | — | PARTIAL: three status items green, two not verified; not `PASS` (D-157 item 2) |
+| S-3, S-4, RB-21 steps 5 and 6, RB-21 step 4's two unverified items, RB-02 in its populated staging form | — | — | — | `NOT_RUN` — DEFERRED (D-157 item 3), to PRODUCTION-DEPLOY |
 
 ### 4.1 Findings of the fast runs
 
@@ -101,24 +107,24 @@ Every item that an earlier Task's evidence left for TASK-044, with its severity 
 | C-07 | TASK-035 review R-06 | `onboarding.spec.ts` runs once per database: a local re-run on the same database fails at once | S4; CI starts a new environment for every run | Recorded; no change to the candidate |
 | C-08 | TASK-042 V-03 | UXP-612's open expander with a reason had no L5 proof | — | Closed by TASK-051: the third test of `audit.spec.ts` opens a cost correction with its reason by Enter, at 200 % zoom and at 320 px, with the axe checks |
 | C-09 | TASK-007 review R-31, F-10 | On RA-01 and RA-06 the CSRF check runs before the sign-in buckets, so a refused request is not counted | S4; the refusal stands either way | For the next change control of SECURITY_MODEL section 11 |
-| C-10 | TASK-014 F-3, OPEN_ITEMS T-39 (c) | `publish.sh` has never published: a first publication that the registry answers with `denied` stops there | — | Seen at the tag's release run (section 9, step 2) |
+| C-10 | TASK-014 F-3, OPEN_ITEMS T-39 (c) | `publish.sh` has never published: a first publication that the registry answers with `denied` stops there | — | Closed: the tag's release run 46401586377 built, checked and published the image (section 9, step 2) |
 | C-11 | TASK-051 review R-02 | AUDIT01's events written by hand for most codes | — | Closed here: four more codes through their own Actions (section 3) |
 
 ## 7. Suites at the integrated final point (TS-30)
 
-Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 3). Environment: GitHub's hosted runner, the containers of the local environment, PostgreSQL 18.7 by digest. Commands: the command contract of TEST_STRATEGY section 7. Revision: the corrected candidate `d8c10ac`, run 46382397058 (CI, on the push to `develop` of TASK-052's squash merge), which replaces run 46291686624 on `33a1b2e` (TS-32, section 2). Every suite below is `PASS` in CI on the corrected candidate for the cases that its Tasks built; `FINAL_PASS` is recorded at this Task's close, once the pull request's final head passes with the cases this Task adds and the staging part of section 9 has passed.
+Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 3). Environment: GitHub's hosted runner, the containers of the local environment, PostgreSQL 18.7 by digest. Commands: the command contract of TEST_STRATEGY section 7. Revision: the corrected candidate `d8c10ac`, run 46382397058 (CI, on the push to `develop` of TASK-052's squash merge), which replaces run 46291686624 on `33a1b2e` (TS-32, section 2). By D-157 item 6, every suite below is `FINAL_PASS` in CI on the candidate for the cases that its Tasks built; the cases this Task adds passed in fast runs 3 and 4, and the whole command contract runs once more on the pull request's final head, which the merge requires (CE-41, TS-30). The staging part of AUTH02 and SEC01 is recorded as it stands, and neither suite is called `FINAL_PASS` for its staging part.
 
-| Suites | Levels in CI | Staging part | State now |
+| Suites | Levels in CI | Staging part | State |
 | --- | --- | --- | --- |
-| AUTH01, AUTH03, ACC01, LINK01, SIGNIN01 | L2 to L5 as ACCEPTANCE_SUITES section 3 sets | — | `PASS` (CI, candidate) |
-| AUTH02 | L4, L5 | `no-store` on authenticated answers through the proxy and the edge (section 9, S-3) | `PASS` (CI); staging `BLOCKED` |
-| SEC01 | L1, L4, L5 | The content security policy and the headers of SEC-HDR-02 and SEC-HDR-03 through the proxy, and the visitor's address (RB-14 E.11) (S-3, S-4) | `PASS` (CI); staging `BLOCKED` |
-| AUDIT01 | L2, L4, L5 | — | `PASS` (CI) for the cases on the candidate; the four codes of section 3 `PASS` in fast run 3 |
-| SEARCH01 to SEARCH03, BARCODE01, IMPORT01, MEDIA01 | L1 to L5 | — | `PASS` (CI, candidate) |
-| INV01 to INV03, OPEN01, STOCK01, FIN01 to FIN03 | L1 to L5 | — | `PASS` (CI, candidate) |
-| POS01 to POS04, PAYEXT01, CMD01, RET01, RET02 | L1 to L5 | — | `PASS` (CI, candidate) |
-| SESSION01 to SESSION10, CONFIG01, IDENTITY01 | L1 to L5 | — | `PASS` (CI, candidate) |
-| UX01, UX02 (automated part), L10N01 | L1, L5 | — | `PASS` (CI, corrected candidate); no departure left, C-01, C-02, C-03 and C-05 closed by TASK-052 (section 8) |
+| AUTH01, AUTH03, ACC01, LINK01, SIGNIN01 | L2 to L5 as ACCEPTANCE_SUITES section 3 sets | — | `FINAL_PASS` (CI, candidate) |
+| AUTH02 | L4, L5 | `no-store` on authenticated answers through the proxy and the edge (section 9, S-3) | `FINAL_PASS` (CI, candidate); staging: S-3 `NOT_RUN` — DEFERRED (D-157) |
+| SEC01 | L1, L4, L5 | The content security policy and the headers of SEC-HDR-02 and SEC-HDR-03 through the proxy, and the visitor's address (RB-14 E.11) (S-3, S-4) | `FINAL_PASS` (CI, candidate); staging: the visitor's address (RB-14 E.11) `PASS` by operator report; S-3 and S-4 `NOT_RUN` — DEFERRED (D-157) |
+| AUDIT01 | L2, L4, L5 | — | `FINAL_PASS` (CI, candidate); the four codes of section 3 `PASS` in fast runs 3 and 4 |
+| SEARCH01 to SEARCH03, BARCODE01, IMPORT01, MEDIA01 | L1 to L5 | — | `FINAL_PASS` (CI, candidate) |
+| INV01 to INV03, OPEN01, STOCK01, FIN01 to FIN03 | L1 to L5 | — | `FINAL_PASS` (CI, candidate) |
+| POS01 to POS04, PAYEXT01, CMD01, RET01, RET02 | L1 to L5 | — | `FINAL_PASS` (CI, candidate) |
+| SESSION01 to SESSION10, CONFIG01, IDENTITY01 | L1 to L5 | — | `FINAL_PASS` (CI, candidate) |
+| UX01, UX02 (automated part), L10N01 | L1, L5 | — | `FINAL_PASS` (CI, corrected candidate); no departure left, C-01, C-02, C-03 and C-05 closed by TASK-052 (section 8); UX02's manual part is TASK-046's |
 
 ## 8. UX01, UX02, L10N01 and AUTH01 (scope items 3 and 4)
 
@@ -127,18 +133,18 @@ Dataset: Toko Contoh and the browser fixtures, synthetic (TEST_STRATEGY section 
 - **L10N01.** The translation keys check, `react/jsx-no-literals` and the COPY_DECK tests, `PASS` on the corrected candidate; TASK-052's one key is COPY_DECK's approved `catalog.product_create.zero_stock_help_onboarding`.
 - **AUTH01, the complete capability matrix.** `CapabilityMatrixTest` tries every route of the router for a visitor, each role and the combined account, and every gate of CAP-01 to CAP-34; `RouteInventoryTest` ties every route to its gate — `PASS` on the corrected candidate. RP-403's new element `restoreHeld` is the Owner's alone, proven against the channel allowlist (`ReversalPagesTest`).
 
-## 9. The staging part (scope item 2) — prepared, `BLOCKED`
+## 9. The staging part (scope item 2) — the operator's report (D-157)
 
-No agent takes part in any step below (EXC-13). Each step that makes, reads or types a key or credential runs with every agent session closed, this host session and its watcher among them, in a terminal outside the Claude app (D-150; ENVIRONMENTS section 17.2).
+No agent took part in any step below (EXC-13). Each step that makes, reads or types a key or credential runs with every agent session closed, this host session and its watcher among them, in a terminal outside the Claude app (D-150; ENVIRONMENTS section 17.2).
 
-| Step | Who | What | Waits for |
+| Step | Who | What | Outcome |
 | --- | --- | --- | --- |
-| 1 | The Owner | Authorizes the tag `v1.0.0-rc.1` on the corrected candidate `d8c10ac316b09f23151686e130ad9f7ace7efbb9` (REL-10), as a new decision (D-156). D-155's authorization on `33a1b2e` is deferred and never used | Open (section 14) |
-| 2 | The Owner, as operator | Pushes the annotated tag to GitHub; the release workflow builds the image once, runs the image checks and publishes it to the GitHub Container Registry under `v1.0.0-rc.1`; its run's summary gives the digest and the integrity report (C-10: a `denied` answer stops there) | Step 1 |
-| 3 | The Owner | STAGING-DEPLOY: authorizes the deployment of exactly that tag and digest to staging by RB-20, with his own decision for staging on each high or critical finding of that digest's scan still present; the development and CI acceptances do not count (RELEASE_PROCESS section 4; D-142) | Step 2's digest and scan |
-| 4 | The operator, no agent present | Staging's replacement storage key; staging's recovery key pair (BKP-20); RB-14 part F.1 | Step 3 |
-| 5 | The operator | RB-20 with the digest, the migration job applying the 22 migrations; RB-14 F.2 — E.1 to E.11, E.11 being the visitor's address; RB-21. On the shared server the deployment keeps clear of the other service's scheduled backup window (the Owner's note of 30 November 2026; RB-14 part F) | Step 4 |
-| 6 | The operator | S-3 and S-4 below, then the report | Step 5 |
+| 1 | The Owner | Authorizes the tag `v1.0.0-rc.1` on the corrected candidate `d8c10ac316b09f23151686e130ad9f7ace7efbb9` (REL-10), as a new decision (D-156). D-155's authorization on `33a1b2e` is deferred and never used | Done: Q-5 authorized (D-157 item 1) |
+| 2 | The Owner, as operator | Pushes the annotated tag to GitHub; the release workflow builds the image once, runs the image checks and publishes it to the GitHub Container Registry under `v1.0.0-rc.1`; its run's summary gives the digest and the integrity report (C-10: a `denied` answer stops there) | Done: release run 46401586377 green, the digest of section 1; C-10 did not occur — the first publication succeeded |
+| 3 | The Owner | STAGING-DEPLOY: authorizes the deployment of exactly that tag and digest to staging by RB-20, with his own decision for staging on each high or critical finding of that digest's scan still present; the development and CI acceptances do not count (RELEASE_PROCESS section 4; D-142) | Done: Q-4 authorized, the scan findings accepted for restricted staging only, never for production |
+| 4 | The operator, no agent present | Staging's replacement storage key; staging's recovery key pair (BKP-20); RB-14 part F.1 | Not stated item by item: the report says that the first staging backup by this digest finished, which needs them, and that E.1 to E.11 passed; their record is TASK-045's (AC-045-02, phase B) |
+| 5 | The operator | RB-20 with the digest, the migration job applying the 22 migrations; RB-14 F.2 — E.1 to E.11, E.11 being the visitor's address; RB-21. On the shared server the deployment keeps clear of the other service's scheduled backup window (the Owner's note of 30 November 2026; RB-14 part F) | The 22 migrations applied; staging healthy; the Owner's bootstrap and sign-in; E.1 to E.11 `PASS`; RB-21 steps 2 and 3 `PASS`, step 4 PARTIAL, steps 5 and 6 `NOT_RUN` — DEFERRED |
+| 6 | The operator | S-3 and S-4 below, then the report | Report given; S-3 and S-4 `NOT_RUN` — DEFERRED (D-157) |
 
 **S-3 — the headers through the proxy and the edge** (SEC01, AUTH02). From the operator's machine, with the gate's password typed when asked: `curl -sS -o /dev/null -D - -u <user> https://<STAGING>/login` shows `content-security-policy` exactly as SEC-HDR-03, with `'nonce-…'` in `script-src` and `style-src` and no `unsafe-inline` or `unsafe-eval`; `strict-transport-security`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy`, `x-frame-options: DENY` and `cross-origin-opener-policy: same-origin` (SEC-HDR-02); `x-robots-tag: noindex`. After a sign-in in the browser, an authenticated page's answer carries `cache-control` with `no-store`, and Cloudflare's `cf-cache-status`, if shown, is not `HIT`.
 
@@ -146,28 +152,45 @@ No agent takes part in any step below (EXC-13). Each step that makes, reads or t
 
 The report: the tag, the digest, the release run's number, the Owner's decisions for staging, and the results of RB-14 E.1 to E.11, RB-21, S-3 and S-4, without any address, hostname or credential (EXC-62). This Task records it here and in the suites of section 7.
 
+**The report as received (D-157 item 1), by the Owner as operator; no agent produced or checked it (EXC-13), and no address, hostname, credential or IP is recorded:**
+
+| Item | Result |
+| --- | --- |
+| Tag, release run, digest | `v1.0.0-rc.1` on `d8c10ac`; run 46401586377; the digest of section 1 |
+| STAGING-DEPLOY (Q-4) | Authorized for that tag and digest; the scan findings accepted by the Owner for restricted staging only, never for production |
+| Migrations | All 22 applied by the migration job |
+| Staging | The web container healthy; the Owner's bootstrap (OP-01) and sign-in succeeded |
+| RB-14 E.1 to E.10 | `PASS` |
+| RB-14 E.11, the visitor's address (SEC01) | `PASS`, with the Owner's approved correction of the case: a forged `CF-Connecting-IP` is refused by the edge with Error 1000; a separate `X-Forwarded-For` test gave 120 answers HTTP 200 and 5 HTTP 429; the real client address matched the security log and "Riwayat Keamanan" |
+| First staging backup by this digest | Finished |
+| RB-21 step 2 (`db:check-privileges`), step 3 (`reconciliation:run`) | `PASS` |
+| RB-21 step 4 | PARTIAL: three status items green, two not yet verified; not `PASS` |
+| RB-21 steps 5 and 6; S-3; S-4; RB-02 in its populated staging form | `NOT_RUN` — DEFERRED (D-157), never `PASS`; carried to the staging verification of the `v1.0.0` digest before PRODUCTION-DEPLOY (TASK_PLAN section 3) |
+
+The staging runner that the Owner mentions was a local aid outside the repository; it is not part of it, and it is stopped.
+
 ## 10. Acceptance criteria
 
 | Criterion | State |
 | --- | --- |
-| AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | `BLOCKED`: `PASS` in CI on the corrected candidate (run 46382397058); the staging part of AUTH02 and SEC01 waits for section 9, and the cases this Task adds for the fast run and the final head |
-| AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `PASS` in CI on the corrected candidate (run 46382397058, section 8): C-01, C-02, C-03 and C-05 removed by TASK-052 (D-156), and nothing outside V1 active. Its `FINAL_PASS` is recorded with UX01's at this Task's close, on the pull request's final head (TS-30) |
+| AC-044-01 Every suite of the integrated final point `FINAL_PASS` on the candidate | Met as D-157 item 6 records it: every suite `FINAL_PASS` in CI on the candidate (run 46382397058; section 7); the staging part of AUTH02 and SEC01 recorded as SEC01's client-address case (RB-14 E.11) `PASS` by operator report, and S-3 and S-4 `NOT_RUN` — DEFERRED (D-157); neither suite is called `FINAL_PASS` for its staging part |
+| AC-044-02 UX01: no control without behaviour, no departure, nothing outside V1 active | `PASS` in CI on the corrected candidate (run 46382397058, section 8): C-01, C-02, C-03 and C-05 removed by TASK-052 (D-156), and nothing outside V1 active; UX01 `FINAL_PASS` (section 7) |
 | AC-044-03 TRACEABILITY's checks hold; no open S1 or S2 | `PASS` in fast run 1 (section 5) and on the merged head in fast run 4 (run 46390564630, against D-156's TRACEABILITY); no S1 or S2 (section 6) |
-| AC-044-04 The candidate, its tag and its digest recorded | The corrected candidate `d8c10ac` recorded; the tag needs the Owner's new authorization on it (D-156), and the tag and the digest are `BLOCKED` on steps 1 and 2 of section 9 |
+| AC-044-04 The candidate, its tag and its digest recorded | `PASS`: candidate `d8c10ac`, tag `v1.0.0-rc.1`, digest `sha256:4dd4a3965802320b95ea9e7241ee626e2c9a79edc620ce75c3ad6b5bffc9e518`, release run 46401586377 (section 1; D-157) |
 
 ## 11. Definition of Done
 
 | Dimension | State | Reason |
 | --- | --- | --- |
-| Business | `BLOCKED` | Section 10 |
+| Business | `PASS` | Section 10, AC-044-01 as D-157 records it |
 | UI and UX | `PASS` (CI, corrected candidate) | UX01 and UX02's automated part on `d8c10ac`, the four departures removed by TASK-052 (D-156); UX02's manual part is TASK-046's |
 | Backend | `N/A` | No code: change control alone adds a fix (EXC-82) |
-| Database | `N/A` | No migration; the 22 of the candidate are listed in its release notes |
-| Security | `BLOCKED` | SEC01's and AUTH02's staging part; no agent reaches staging; no identity or secret in this evidence |
+| Database | `N/A` | No migration; the 22 of the candidate are listed in its release notes and applied on staging (section 9) |
+| Security | `PASS` (CI; staging as recorded) | SEC01 and AUTH02 `FINAL_PASS` in CI; on staging E.11 `PASS` by operator report, S-3 and S-4 `NOT_RUN` — DEFERRED to PRODUCTION-DEPLOY (D-157), which no production installation passes without; no agent reached staging; no identity or secret in this evidence |
 | Data integrity | `PASS` (CI, corrected candidate) | The races and failure injection of the suites, run 46382397058 |
 | Performance | `N/A` | PERF01 is TASK-048's |
-| Operations | `BLOCKED` | The operator's steps of section 9, prepared |
-| Verification | `BLOCKED` | The fast run, the review, the final head and the staging report |
+| Operations | `PASS` (operator report) | Section 9: the tag, the release, STAGING-DEPLOY and the deployment reported; RB-21 step 4 PARTIAL and steps 5 and 6 `NOT_RUN` — DEFERRED, their final evidence belonging to the staging verification of the `v1.0.0` digest (D-157) |
+| Verification | `PASS` | Fast runs, the review (section 16) and the operator's report; the whole contract on the pull request's final head before the merge (CE-41) |
 
 ## 12. The stop for the Owner and the operator
 
@@ -239,3 +262,19 @@ The Owner chose the first route of section 13 (D-156): one corrective Task, TASK
 When the report is in, the Task resumes. It records the report, the tag and the digest (AC-044-04) and the staging part of AUTH02 and SEC01 (AC-044-01). Then come its one review by `bk-reviewer-high` (CE-40), its record of `DONE` (CE-50) and its pull request, whose final head runs the whole command contract and the image checks.
 
 The stop is made with fast run 4 green on `810eaf2`, the pushed head. This record's commit changes only this evidence, is not pushed, and invalidates no check (CE-45).
+
+## 15. The resume under D-157 and the close
+
+The Owner approved D-157 on 1 December 2026 and resumed this Task with it as his note (`RUN resume TASK-044`, resume 1 of 3, 14:49 WIB), at effort High: `bk-executor-high`, review and verification by `bk-reviewer-high`. Its terms are in DECISIONS D-157; what this Task records from them:
+
+| Term of D-157 | Recorded |
+| --- | --- |
+| 1, the operator's report | Sections 1 and 9; the tag and the release run confirmed read-only (section 4) |
+| 2, RB-21 step 4 PARTIAL | Sections 4 and 9 |
+| 3, the deferred checks `NOT_RUN` — DEFERRED | Sections 4, 7 and 9 |
+| 4, carried to PRODUCTION-DEPLOY, S-3 and S-4 by name | TASK_PLAN section 3, PRODUCTION-DEPLOY's row |
+| 5, no deadlock | TASK-048 `READY` at this Task's record (CE-50); TASK-045 waits for G4-STORE and TASK-046 for DEVICES-AVAILABLE; RELEASE-AUTH's note in TASK_PLAN section 3 |
+| 6, the criteria | Section 10 |
+| 7 and 8, unchanged; the shared server | Nothing changed; no agent reached the server |
+
+STAGING-DEPLOY is SATISFIED for this candidate's digest only (TASK_PLAN section 3). Nothing passed is run again: the candidate's run 46382397058 and fast run 4 stand. The documents changed here touch no test or code, except TASK_PLAN section 3 and DECISIONS, which `GateProgressionTest` and `MigrationReviewTest` read; fast run 5 covers them (section 4). The pull request's final head runs the whole command contract once (TS-30).
