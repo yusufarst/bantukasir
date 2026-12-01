@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 the same day, after the independent review of the baseline; approved by the Owner with every Task (gate GATE-P11), and corrected for review finding R-1, under D-092 the same day; amended under D-101, 23 October 2026, for continuous execution: the introduction, sections 1, 5.1 and 6, and gate EXECUTOR; amended under D-137, 21 November 2026, by TASK-043: TASK-051 and gate GATE-CC3 added, sections 1 to 4, 5.1, 7, 8 and 10; gate GATE-CC3 approved under D-138, 22 November 2026, recorded by TASK-051; amended under D-156, 30 November 2026, by its `ops/` pull request: TASK-052 added, TASK-044 `BLOCKED` until TASK-052's record, sections 1, 2, 4, 5.1, 7, 8 and 10; amended under D-157, 1 December 2026, by TASK-044: section 3 (STAGING-DEPLOY's state, RELEASE-AUTH's note, PRODUCTION-DEPLOY's checks) |
+| Status | CURRENT — written in RF-7 under D-090, 18 October 2026 (Asia/Jakarta); corrected under D-091 the same day, after the independent review of the baseline; approved by the Owner with every Task (gate GATE-P11), and corrected for review finding R-1, under D-092 the same day; amended under D-101, 23 October 2026, for continuous execution: the introduction, sections 1, 5.1 and 6, and gate EXECUTOR; amended under D-137, 21 November 2026, by TASK-043: TASK-051 and gate GATE-CC3 added, sections 1 to 4, 5.1, 7, 8 and 10; gate GATE-CC3 approved under D-138, 22 November 2026, recorded by TASK-051; amended under D-156, 30 November 2026, by its `ops/` pull request: TASK-052 added, TASK-044 `BLOCKED` until TASK-052's record, sections 1, 2, 4, 5.1, 7, 8 and 10; amended under D-157, 1 December 2026, by TASK-044: section 3 (STAGING-DEPLOY's state, RELEASE-AUTH's note, PRODUCTION-DEPLOY's checks), and section 4 at its record (TASK-044 `DONE`, TASK-048 `READY`, the totals) |
 | Phase | P11 — Task planning, dependencies and execution specifications |
 | Replaces | `docs/11-tasks/legacy/11-BUILD-PLAN.md`, `docs/11-tasks/legacy/P11-BUILD-UNITS.md` and `docs/11-tasks/legacy/build-units/` (LEGACY — SUPERSEDED, [LEGACY_INDEX](../00-governance/LEGACY_INDEX.md) section 16); decision D-012 |
 | Decisions | D-012, D-031, D-066, D-088, D-090, D-091, D-092, D-094, D-095, D-096, D-097, D-098, D-099, D-100, D-101, D-137, D-138, D-156, D-157; FD-07, FD-08, FD-10 |
@@ -121,19 +121,19 @@ The status of record of every Task. Contracts: [tasks/](tasks/).
 | [TASK-041](tasks/TASK-041-owner-home-daily.md) | Owner home and daily summary | 8 | R | L | A | TASK-039, TASK-040, TASK-032 | — | `DONE` |
 | [TASK-042](tasks/TASK-042-audit-views.md) | Audit log and security log views | 8 | R | M | A | TASK-036, TASK-035 | — | `DONE` |
 | [TASK-043](tasks/TASK-043-performance-harness.md) | Performance harness and provisional dataset | 9 | V | M | B | TASK-041, TASK-042, TASK-038, TASK-014 | — | `DONE` |
-| [TASK-044](tasks/TASK-044-integrated-verification.md) | Release candidate and integrated verification | 9 | V | L | V | TASK-043, TASK-051 | OPERATOR, TARGET-STAGING, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY | `READY` |
+| [TASK-044](tasks/TASK-044-integrated-verification.md) | Release candidate and integrated verification | 9 | V | L | V | TASK-043, TASK-051 | OPERATOR, TARGET-STAGING, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY | `DONE` |
 | [TASK-045](tasks/TASK-045-operations-verification.md) | Operations verification | 9 | V | L | V | TASK-044 | OPERATOR, TARGET-STAGING, G4-STORE | `TODO` |
 | [TASK-046](tasks/TASK-046-device-verification.md) | Device verification | 9 | V | M | V | TASK-044 | OPERATOR, TARGET-STAGING, DEVICES-AVAILABLE; before `DONE`: DEVICES | `TODO` |
 | [TASK-047](tasks/TASK-047-p7-change-control-2.md) | P7 change control, batch 2: device results | 9 | D | S | O | TASK-046 | before `DONE`: GATE-CC2 | `TODO` |
-| [TASK-048](tasks/TASK-048-performance-verification.md) | Performance verification | 9 | V | M | V | TASK-044, TASK-043 | OPERATOR, TARGET-STAGING | `TODO` |
+| [TASK-048](tasks/TASK-048-performance-verification.md) | Performance verification | 9 | V | M | V | TASK-044, TASK-043 | OPERATOR, TARGET-STAGING | `READY` |
 | [TASK-049](tasks/TASK-049-release-readiness.md) | Release readiness: staging, UAT and first installation | 10 | R | L | V | TASK-045, TASK-047, TASK-048 | OPERATOR, TARGET, DEVICES, GATE-PUBLISH; before `DONE`: G1, G2, G3, G4-SEALED | `TODO` |
 | [TASK-050](tasks/TASK-050-production-pilot.md) | Production release, cutover and pilot acceptance | 10 | R | L | V | TASK-049 | OPERATOR, TARGET-PRODUCTION, G4-SEALED, RELEASE-AUTH, GATE-PUBLISH; before `DONE`: STAGING-DEPLOY, PRODUCTION-DEPLOY, G4, RELEASE | `TODO` |
 | [TASK-051](tasks/TASK-051-audit-change-values.md) | Audit change values: COPY_DECK change control and their display | 8 | R | M | A | TASK-042 | before `DONE`: GATE-CC3 | `DONE` |
 | [TASK-052](tasks/TASK-052-ux01-corrections.md) | UX01 corrections: the four departures of TASK-044 | 9 | P | M | A | TASK-034, TASK-035, TASK-037 | — | `DONE` |
 
-Totals: `TODO` 6; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 0; `VERIFYING` 0; `DONE` 45; `SUPERSEDED` 0.
+Totals: `TODO` 5; `READY` 1; `IN_PROGRESS` 0; `BLOCKED` 0; `VERIFYING` 0; `DONE` 46; `SUPERSEDED` 0.
 
-TASK-044 was `BLOCKED` by D-156 while it waited for TASK-052, which corrected C-01, C-02, C-03 and C-05, and resumed on its own branch after TASK-052's verified merge. It closes on the evidence of D-157, with its deferred staging checks carried to PRODUCTION-DEPLOY (section 3). Its record, at its close, sets TASK-048 `READY`.
+TASK-044 was `BLOCKED` by D-156 while it waited for TASK-052, which corrected C-01, C-02, C-03 and C-05, and resumed on its own branch after TASK-052's verified merge. It closes on the evidence of D-157, with its deferred staging checks carried to PRODUCTION-DEPLOY (section 3), after D-158 cured the npm advisory of its fast run 5 on `develop`. Its record sets it `DONE`, which takes effect at its squash merge, and TASK-048 `READY`: TASK-043 and TASK-044 are its dependencies, and its gates OPERATOR and TARGET-STAGING are SATISFIED. TASK-045 waits for G4-STORE and TASK-046 for DEVICES-AVAILABLE.
 
 ## 5. Implementation sequence
 

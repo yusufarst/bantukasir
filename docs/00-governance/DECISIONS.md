@@ -3375,10 +3375,11 @@ The Owner gave this on 1 December 2026 in the host session of CE-03, as the note
 > TASK-044 now merges develop (EXC-36), records D-158 and these facts, runs one fast run, gets one review, and opens its pull request, whose final head runs the mandatory command contract once (TS-30). No false PASS, no extra Task, no extra cost, no repeated check without contractual need.
 
 - **What the repository can confirm.** `origin/develop` is at `a58488f`, and `git diff --stat d8c10ac a58488f` names only `package-lock.json` (3 lines) and `resources/js/components/ui/Dialog.tsx` (13 lines added); the `develop` CI run 46649125098 is green on all eight jobs (`gh run view`). TASK-044 merged `develop` into its branch (EXC-36) without a conflict.
-- **The candidate.** `v1.0.0-rc.1` stays on `d8c10ac` with its digest (D-157). `a58488f` is after the candidate, so its two changes are not in that image; they reach the `v1.0.0` candidate, whose suites TASK-049 confirms (TS-32). The Dialog change touches no money, stock or authorization path: it decides only where the focus stays after a layer closes.
+- **The candidate.** `v1.0.0-rc.1` stays on `d8c10ac` with its digest (D-157). `a58488f` is after the candidate, so its two changes are not in that image; they reach the `v1.0.0` candidate, whose suites TASK-049 confirms (TS-32). The Dialog change touches no money, stock or authorization path: it decides only where the focus stays after a layer closes. The timing case it fixes is still in the `v1.0.0-rc.1` image, recorded as S4 in TASK-044's evidence (section 6, C-17) and in the candidate's release notes.
 - **No acceptance.** `scripts/checks/npm-audit-accepted.json` stays empty; the advisory is cured, not accepted.
 - **Unchanged.** FULL V1 (D-130); every gate, check and scanner; D-157 in full, its staging deferrals and the shared-server rule among them. No Task, cost or infrastructure is added.
 - **Amended as necessary consequences:**
-  - TASK-044's evidence (F-4 and the resume);
+  - TASK-044's evidence (F-4, C-17 and the resume);
+  - the candidate's release notes (C-17);
   - this log: D-158 and the next free identifier;
   - CURRENT_HANDOFF, last.

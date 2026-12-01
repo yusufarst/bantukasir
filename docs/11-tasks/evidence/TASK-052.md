@@ -146,6 +146,6 @@ Recorded by TASK-044 at its resume in the main working tree (CE-50; D-156, step 
 | --- | --- |
 | Pull request | #73, into `develop`, head `bda4b99a65e02dd5333ec8b6aa517833e298e3a3` |
 | CI on the head | Run 46377991477 (`ci`, `pull_request`), 30 November 2026 14:59 to 15:29 WIB: `success`, all eight jobs |
-| Merge | Squash commit `d8c10ac316b09f23151686e130ad9f7ace7efbb9` on `develop`, 30 November 2026 15:31 WIB, through the Owner's GitHub account (`mergedBy` `yusufarst`); the automated review's status at the merge is not in the Owner's note |
+| Merge | Squash commit `d8c10ac316b09f23151686e130ad9f7ace7efbb9` on `develop`, 30 November 2026 15:31 WIB, through the Owner's GitHub account (`mergedBy`, his account); the automated review's status at the merge is not in the Owner's note |
 | CI on `develop` at the merge | Run 46382397058 (`ci`, `push`, head `d8c10ac`), 15:31 to 16:01 WIB: `success`, all eight jobs; the browser suite 350 passed |
 | Verification | The clone's tick verified the merge (CE-61), `MERGE_VERIFIED` 30 November 2026 16:02:45 WIB, then selected TASK-044 and stopped with `BRANCH_EXISTS`, which ended the clone's loop (D-156, step 5) |
