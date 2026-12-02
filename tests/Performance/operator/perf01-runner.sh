@@ -247,7 +247,7 @@ beside() {
         [ -n "$id" ] || continue
         [[ "$image" =~ $pattern ]] || continue
         while read -r net; do
-            if printf '%s\n' "${mine[@]}" | grep -qxF "$net"; then
+            if printf '%s\n' "${mine[@]}" | grep -xF "$net" > /dev/null; then
                 echo "$id"
                 break
             fi
@@ -272,7 +272,8 @@ discover() {
         while read -r id image; do
             [ -n "$id" ] || continue
             [[ "$image" =~ (^|/)bantukasir([:@]|$) ]] || continue
-            if docker inspect --format '{{range $key, $value := .Config.Labels}}{{println $key}}{{end}}' "$id" 2>/dev/null | grep -q '^traefik\.http\.routers\.'; then
+            # grep reads the whole list (no -q), so that pipefail never sees an early close as a failure.
+            if docker inspect --format '{{range $key, $value := .Config.Labels}}{{println $key}}{{end}}' "$id" 2>/dev/null | grep '^traefik\.http\.routers\.' > /dev/null; then
                 STAGING_APP="$id"
                 count=$((count + 1))
             fi
@@ -725,7 +726,7 @@ sanitize() {
         for pattern in "${patterns[@]}"; do
             if grep -qE "$pattern" "$file" 2>/dev/null; then
                 # The application's own address on the internal network is no identity of the server.
-                if [ "$pattern" = 'https?://[^ |)]*' ] && ! grep -E "$pattern" "$file" | grep -vqE 'https?://perf-app:8080'; then
+                if [ "$pattern" = 'https?://[^ |)]*' ] && ! grep -E "$pattern" "$file" | grep -vE 'https?://perf-app:8080' > /dev/null; then
                     continue
                 fi
                 count=$(( count + $(grep -cE "$pattern" "$file" || true) ))
