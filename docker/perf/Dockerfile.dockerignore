@@ -1,0 +1,39 @@
+# The build context of docker/perf/Dockerfile (TASK-048; D-159): the root
+# .dockerignore without its line "tests", so that the performance harness is in
+# the context. The image copies only tests/Harness and tests/Performance.
+.git
+.github
+.claude
+.local
+.agents
+.env
+.env.*
+**/*.log
+*.patch
+auth.json
+secrets
+backups
+Claude outputs
+
+node_modules
+vendor
+public/build
+public/hot
+bootstrap/cache
+storage
+
+docs
+scripts
+tests/Browser
+tests/Feature
+tests/Unit
+tests/Concurrency
+database/setup/local.sh
+database/setup/selftest.sh
+database/setup/state.sql
+database/setup/verify.sql
+coverage
+playwright-report
+test-results
+blob-report
+.phpunit.cache

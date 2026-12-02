@@ -44,7 +44,7 @@ SET client_min_messages = warning;
 
 SELECT NOT (SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user)
            OR :'db' !~ '^[a-z][a-z0-9_]{0,62}$'
-           OR :'marker' NOT IN ('local', 'test', 'drill', 'staging', 'production')
+           OR :'marker' NOT IN ('local', 'test', 'drill', 'performance', 'staging', 'production')
            OR :'stage' NOT IN ('empty', 'any') AS bk_bad_input \gset
 \if :bk_bad_input
 DO $$ BEGIN RAISE EXCEPTION 'BantuKasir setup check: run it as a superuser with -v db=<database> -v marker=<marker> -v stage=empty|any'; END $$;

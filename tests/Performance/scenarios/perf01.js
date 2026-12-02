@@ -1,6 +1,6 @@
 // The scenarios of PERF01 (ACCEPTANCE_SUITES PERF01; TECHNICAL_RULES section 13.1; TASK-043 scope item
 // 2, AC-043-02), for k6 (TOOLCHAIN section 2), against the application of the local environment or,
-// at TASK-048, the intended server. Two cashiers check out concurrently, each with exact barcode
+// at TASK-048, the temporary performance target on the intended server (D-159). Two cashiers check out concurrently, each with exact barcode
 // lookups, carts of 50 lines and now and then of 200, while the Owner runs the period report and the
 // report over the maximum range, Product Search, the stock attention refresh and ordinary page visits;
 // meanwhile the Owner's commands close cash sessions on the third register, refund Sale lines, import a
@@ -390,6 +390,8 @@ export function ownerCommands() {
     replay(owner);
 }
 
+// The folder of the plan and the summary: the harness's storage/app/perf, as the local environment mounts
+// it, or the results volume of the performance target's Compose file (PERF_OUT; D-159).
 export function handleSummary(data) {
-    return { [`/app/storage/app/perf/summary-${RUN}.json`]: JSON.stringify(data, null, 2) };
+    return { [`${__ENV.PERF_OUT || '/app/storage/app/perf'}/summary-${RUN}.json`]: JSON.stringify(data, null, 2) };
 }

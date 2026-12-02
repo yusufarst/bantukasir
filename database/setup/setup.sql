@@ -12,7 +12,9 @@
 --
 --     BANTUKASIR_SETUP_DATABASE            the database to create or bring up to date
 --     BANTUKASIR_SETUP_MARKER              the environment's name (ENV-04): local, test,
---                                          drill, staging or production
+--                                          drill, performance, staging or production;
+--                                          performance is the temporary performance
+--                                          target of ENVIRONMENTS section 2 (D-159)
 --     BANTUKASIR_SETUP_MIGRATION_ROLE      the role that owns the schema (SCH-40)
 --     BANTUKASIR_SETUP_RUNTIME_ROLE        the application's role (SCH-41)
 --     BANTUKASIR_SETUP_BACKUP_ROLE         the backup's role (SCH-42)
@@ -139,8 +141,8 @@ SELECT CASE
         THEN 'BANTUKASIR_SETUP_DATABASE must match ^[a-z][a-z0-9_]{0,62}$'
     WHEN :'bk_database' IN ('postgres', 'template0', 'template1') OR :'bk_database' = :'bk_admin_database'
         THEN 'BANTUKASIR_SETUP_DATABASE names a system database or the database this script runs in'
-    WHEN :'bk_marker' NOT IN ('local', 'test', 'drill', 'staging', 'production')
-        THEN 'BANTUKASIR_SETUP_MARKER must be local, test, drill, staging or production'
+    WHEN :'bk_marker' NOT IN ('local', 'test', 'drill', 'performance', 'staging', 'production')
+        THEN 'BANTUKASIR_SETUP_MARKER must be local, test, drill, performance, staging or production'
     WHEN :'bk_migration_role' !~ '^[a-z][a-z0-9_]{0,62}$'
       OR :'bk_runtime_role' !~ '^[a-z][a-z0-9_]{0,62}$'
       OR :'bk_backup_role' !~ '^[a-z][a-z0-9_]{0,62}$'

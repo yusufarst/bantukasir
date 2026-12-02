@@ -18,7 +18,8 @@ use Tests\Harness\Fixtures\TokoContoh;
  * The provisional benchmark dataset and the ten-year growth dataset of TECHNICAL_RULES section 13.2
  * (ASSUMPTION; OPEN_ITEMS T-09; TASK-043 scope item 1, AC-043-01), synthetic, created through the
  * Actions on an empty installation of Toko Contoh, only where the database's marker and the configured
- * environment name are both test or local (ENVIRONMENTS ENV-04, through TokoContoh::build). The same
+ * environment name are both test, local or performance (ENVIRONMENTS ENV-04, through TokoContoh::build;
+ * D-159). The same
  * seed, scale and last day give the same dataset (Fingerprint), and every build ends with a run of the
  * reconciliation of SC-01 over every product, which must be clean.
  *
@@ -40,7 +41,7 @@ final class Datasets
      *
      * @return array{dataset: string, seed: int, scale: int, until: string, heavyProduct: int, counts: array<string, int>, reconciliation: string}
      *
-     * @throws DatabaseRefused on any database whose marker is not test or local
+     * @throws DatabaseRefused on any database whose marker is not test, local or performance
      */
     public static function build(string $dataset, int $seed, int $scale, string $until): array
     {

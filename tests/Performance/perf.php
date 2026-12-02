@@ -2,10 +2,11 @@
 
 /*
  * The performance harness of TASK-043 (TECHNICAL_RULES section 13; ACCEPTANCE_SUITES PERF01; TEST_STRATEGY
- * section 2, L7), in the application container of the local environment, on its database, whose marker
- * and configured environment name must both be local or test (ENVIRONMENTS ENV-04); it refuses any other
- * environment before it reads anything. It lives in the test harness, which the release build does not
- * contain, and it writes its files only to storage/app/perf, which Git ignores.
+ * section 2, L7), in the application container of the local environment or of the temporary performance
+ * target (ENVIRONMENTS section 2; D-159), on its database, whose marker and configured environment name
+ * must both be local, test or performance (ENVIRONMENTS ENV-04); it refuses any other environment before
+ * it reads anything. It lives in the test harness, which the release build does not contain, and it
+ * writes its files only to storage/app/perf, which Git ignores.
  *
  *   php tests/Performance/perf.php dataset --dataset=base|growth [--seed=43] [--scale=1000000] [--until=YYYY-MM-DD]
  *       Builds the dataset, at its scale in millionths (DatasetSize), through the Actions on an
@@ -15,7 +16,14 @@
  *       Writes the plan of run N for the load tool (Plan), after a reconciliation, which it prints.
  *   php tests/Performance/perf.php record --run=N
  *       Reads the summary that the load tool exported for run N, runs the reconciliation again, writes
- *       the record (Recorder) and prints it as a table. A dry run: PERF01 stays NOT_RUN.
+ *       the record (Recorder) and prints it as a table. A dry run: PERF01 stays NOT_RUN; on the
+ *       performance target the record is PERF01's measurement, each budget WITHIN, MISS or NO_SAMPLE.
+ *   php tests/Performance/perf.php growth-check
+ *       On a growth dataset, the paging and indexes of the largest tables (GrowthCheck, PERF01 item 2),
+ *       kept in storage/app/perf/growth.json and printed; exit 1 when a list is UNBOUNDED.
+ *   php tests/Performance/perf.php argon2 [--hashes=20]
+ *       ADR-004 item 7: the time of one Argon2id hash at the configured parameters of config/hashing.php
+ *       and at two stronger candidates, in this container, kept in storage/app/perf/argon2.json.
  *
  * The last day of a dataset defaults to yesterday in Asia/Jakarta, so that its history ends before the
  * real clock that the server reads.
@@ -24,8 +32,10 @@
 use App\Actions\Operations\RunReconciliation;
 use App\Domain\Operations\Reconciliation\ReconciliationRuns;
 use Illuminate\Contracts\Console\Kernel;
+use Tests\Performance\Argon2Timing;
 use Tests\Performance\Dataset\Datasets;
 use Tests\Performance\Dataset\DatasetSize;
+use Tests\Performance\GrowthCheck;
 use Tests\Performance\Plan;
 use Tests\Performance\Recorder;
 
@@ -68,8 +78,8 @@ $read = static function (string $file) use ($folder): array {
 };
 
 try {
-    if (! $app->environment(['local', 'testing'])) {
-        throw new RuntimeException('The performance harness runs only in the local and testing environments.');
+    if (! $app->environment(['local', 'testing', Recorder::TARGET])) {
+        throw new RuntimeException('The performance harness runs only in the local, testing and performance environments.');
     }
 
     switch ($command) {
@@ -102,8 +112,22 @@ try {
 
             exit($after === ReconciliationRuns::CLEAN && $missing === [] ? 0 : 1);
 
+        case 'growth-check':
+            $growth = GrowthCheck::run();
+            $write('growth.json', $growth);
+            echo GrowthCheck::markdown($growth);
+
+            exit($growth['verdict'] === 'BOUNDED' ? 0 : 1);
+
+        case 'argon2':
+            $argon = Argon2Timing::measure($number('hashes', 20));
+            $write('argon2.json', $argon);
+            echo Argon2Timing::markdown($argon);
+
+            exit(0);
+
         default:
-            throw new InvalidArgumentException('Usage: perf.php dataset|plan|record [options]');
+            throw new InvalidArgumentException('Usage: perf.php dataset|plan|record|growth-check|argon2 [options]');
     }
 } catch (Throwable $failure) {
     fwrite(STDERR, sprintf("PERF_FAILED %s %s\n", $failure::class, $failure->getMessage()));

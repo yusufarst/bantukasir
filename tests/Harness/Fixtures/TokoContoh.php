@@ -65,9 +65,9 @@ use Tests\Harness\Inventory\PostingBlockScenario;
 /**
  * The fixture builder of the synthetic shop "Toko Contoh" (KEY_SCREENS
  * section 5; EXECUTION_CONTEXT section 10; TASK-004). It runs only where the
- * database's marker and the configured environment name are both test or
- * local (ENVIRONMENTS ENV-04), never on any other: it lives in the test
- * harness, which the release build does not contain.
+ * database's marker and the configured environment name are both test, local
+ * or performance (ENVIRONMENTS ENV-04; D-159), never on any other: it lives in
+ * the test harness, which the release build does not contain.
  *
  * Its people and shop are those of the previews, all invented. Fixtures are
  * created through the Actions and services, never by inserting rows
@@ -98,14 +98,23 @@ final class TokoContoh
     public const string AROUND = '2026-10-17';
 
     /**
+     * The environments whose database the fixtures may build on: test and
+     * local, and the temporary performance target of ENVIRONMENTS section 2,
+     * whose database holds only the synthetic dataset of the performance
+     * harness (D-159; TASK-043 review R-11). Never drill, staging or
+     * production.
+     */
+    public const array ENVIRONMENTS = ['test', 'local', 'performance'];
+
+    /**
      * Builds the shop on the database of this connection, after the marker
      * check, and returns the marker it was built on.
      *
-     * @throws DatabaseRefused on any database whose marker is not test or local
+     * @throws DatabaseRefused on any database whose marker is not test, local or performance
      */
     public static function build(ConnectionInterface $connection): string
     {
-        return EnvironmentMarker::require($connection, ['test', 'local']);
+        return EnvironmentMarker::require($connection, self::ENVIRONMENTS);
     }
 
     /**

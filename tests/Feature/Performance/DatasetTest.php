@@ -142,7 +142,7 @@ final class DatasetTest extends DatabaseTestCase
         $this->assertIsArray($record['results']);
         $results = $record['results'];
         $this->assertSame(array_keys(Budgets::METRICS), array_keys($results));
-        $this->assertSame(['operation' => 'Exact barcode lookup', 'statistic' => 'p(95)', 'budgetMs' => 500, 'observedMs' => 42, 'samples' => 30, 'failures' => 2], $results['op_barcode_lookup']);
+        $this->assertSame(['operation' => 'Exact barcode lookup', 'statistic' => 'p(95)', 'budgetMs' => 500, 'observedMs' => 42, 'samples' => 30, 'failures' => 2, 'verdict' => null], $results['op_barcode_lookup']);
         $import = $results['op_csv_import'];
         $replay = $results['op_cost_replay'];
         $this->assertIsArray($import);
@@ -178,5 +178,49 @@ final class DatasetTest extends DatabaseTestCase
         $this->assertStringContainsString(Recorder::LABEL, $table);
         $this->assertSame(12 + 2, substr_count($table, "\n| "));
         $this->assertStringContainsString('| Exact barcode lookup | 500 ms | p(95) | 42 | 30 | 2 |', $table);
+
+        // The trigram indexes of Product Search, each with its size (TASK-048 scope item 2).
+        $this->assertIsArray($record['trigramIndexes']);
+        $this->assertNotEmpty($record['trigramIndexes']);
+
+        foreach ($record['trigramIndexes'] as $index) {
+            $this->assertIsArray($index);
+            $this->assertIsInt($index['bytes']);
+            $this->assertGreaterThan(0, $index['bytes']);
+        }
+    }
+
+    public function test_a_record_on_the_performance_target_judges_each_budget_and_never_says_final_pass(): void
+    {
+        $summary = Datasets::build(Datasets::BASE, Datasets::SEED, self::SCALE, self::UNTIL);
+        $plan = Plan::make(1, 1, 60, $summary);
+        $summaryOfTool = ['metrics' => [
+            'op_barcode_lookup' => ['type' => 'trend', 'values' => ['p(95)' => 41.7, 'max' => 60.1, 'count' => 30]],
+            'op_sale_50_lines' => ['type' => 'trend', 'values' => ['p(95)' => 2400.0, 'max' => 2600.0, 'count' => 12]],
+        ]];
+        $environment = $this->app['env'];
+        // D-159: the environment of the performance target; the record reads no marker.
+        $this->app['env'] = Recorder::TARGET;
+
+        try {
+            $record = Recorder::record($plan, $summaryOfTool, ReconciliationRuns::CLEAN, 250);
+        } finally {
+            $this->app['env'] = $environment;
+        }
+
+        $this->assertSame('MEASURED', $record['perf01']);
+        $this->assertSame(Recorder::TARGET_LABEL, $record['label']);
+        $this->assertIsArray($record['results']);
+        $verdicts = array_map(static fn (mixed $result): mixed => is_array($result) ? $result['verdict'] : null, $record['results']);
+        $this->assertSame('WITHIN', $verdicts['op_barcode_lookup']);
+        $this->assertSame('MISS', $verdicts['op_sale_50_lines']);
+        $this->assertSame('NO_SAMPLE', $verdicts['op_cost_replay']);
+
+        $table = Recorder::markdown($record);
+        $this->assertStringContainsString(Recorder::TARGET_LABEL, $table);
+        $this->assertStringContainsString('| Exact barcode lookup | 500 ms | p(95) | 42 | 30 | 0 | WITHIN |', $table);
+        $this->assertStringContainsString('| Sale commit, 50 lines | 2000 ms | p(95) | 2400 | 12 | 0 | MISS |', $table);
+        $this->assertStringNotContainsString('FINAL_PASS |', $table);
+        $this->assertStringNotContainsString(Recorder::LABEL, $table);
     }
 }

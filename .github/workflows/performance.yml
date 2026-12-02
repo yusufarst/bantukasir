@@ -1,0 +1,132 @@
+# The performance workflow of TASK-048 (DECISIONS D-159; ACCEPTANCE_SUITES PERF01;
+# ENVIRONMENTS sections 2 and 17.2), on a push of a task/ branch that changes the
+# performance harness, its image or this file, and by hand on develop. Synthetic data
+# only; no secret, no environment, no registry: its only credential is the token that
+# GitHub issues to it, read-only, and its one output beside the logs is the artifact.
+#
+#   Performance bundle  builds the release stage and the performance image on it once
+#                       (docker/perf/Dockerfile; never on the server, never a release:
+#                       REL-10), rehearses the operator runner from the bundle exactly as
+#                       the operator will run it, at a small scale, labelled a rehearsal,
+#                       removes the rehearsal's environment, and keeps the bundle as the
+#                       run's artifact for 14 days: the operator downloads it and runs it
+#                       on the intended server (tests/Performance/operator/perf01-runner.sh).
+#   Growth dataset      builds the ten-year growth dataset through the Actions at a scale
+#                       that fits the job (GROWTH_SCALE millionths), then checks that the
+#                       keyset paging and the indexes of the largest tables stay bounded
+#                       (PERF01 item 2; tests/Performance/GrowthCheck.php), in the
+#                       containers of the local environment.
+#
+# Neither job is part of the command contract of TEST_STRATEGY section 7, which ci.yml
+# runs; neither publishes anything but the artifact.
+name: performance
+
+on:
+    push:
+        branches:
+            - "task/**"
+        paths:
+            - "tests/Performance/**"
+            - "tests/Harness/Fixtures/TokoContoh.php"
+            - "docker/perf/**"
+            - "database/setup/setup.sql"
+            - ".github/workflows/performance.yml"
+    workflow_dispatch:
+        inputs:
+            growth_scale:
+                description: "The growth dataset's scale in millionths of TECHNICAL_RULES section 13.2"
+                required: false
+                default: "20000"
+
+concurrency:
+    group: performance-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    bundle:
+        name: Performance bundle
+        runs-on: ubuntu-24.04
+        timeout-minutes: 50
+        steps:
+            - name: Check out the repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Build the performance image and the operator's bundle
+              env:
+                  PERF_HEAD: ${{ github.sha }}
+              run: bash tests/Performance/operator/build-bundle.sh "$RUNNER_TEMP/perf01-bundle"
+
+            - name: Rehearse the operator runner from the bundle (synthetic, small, not PERF01 evidence)
+              env:
+                  PERF_REHEARSAL: "1"
+                  PERF_SCALE: "2000"
+                  PERF_RUNS: "1"
+                  PERF_SECONDS: "60"
+                  PERF_ARGON_HASHES: "5"
+                  PERF_MEMORY_RESERVE_MIB: "1024"
+                  PERF_DISK_MIN_GIB: "5"
+                  PERF_LOAD_MAX: "100"
+                  PERF_HOST_KIND: "GitHub-hosted runner ubuntu-24.04, a rehearsal of the performance target"
+              run: bash "$RUNNER_TEMP/perf01-bundle/perf01-runner.sh" run
+
+            - name: Show the rehearsal's report
+              if: always()
+              run: |
+                  if [ -f perf01-output/report.md ]; then
+                      cat perf01-output/report.md >> "$GITHUB_STEP_SUMMARY"
+                      cat perf01-output/report.md
+                  fi
+
+            - name: Remove the rehearsal's environment, CI's own
+              if: always()
+              run: bash "$RUNNER_TEMP/perf01-bundle/perf01-runner.sh" teardown --confirm-remove-perf-data
+
+            - name: Keep the bundle for the operator
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: perf01-bundle-${{ github.sha }}
+                  path: ${{ runner.temp }}/perf01-bundle
+                  if-no-files-found: error
+                  retention-days: 14
+                  compression-level: 0
+
+    growth:
+        name: Growth dataset
+        runs-on: ubuntu-24.04
+        timeout-minutes: 55
+        steps:
+            - name: Check out the repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Start the local environment (one command)
+              run: docker compose up -d --build --wait
+
+            - name: Migrate the local database
+              run: docker compose exec -T app php artisan migrate --database=pgsql_migration --force
+
+            - name: Build the growth dataset through the Actions
+              env:
+                  GROWTH_SCALE: ${{ inputs.growth_scale || '20000' }}
+              run: docker compose exec -T app php tests/Performance/perf.php dataset --dataset=growth --scale="$GROWTH_SCALE"
+
+            - name: Check the paging and the indexes of the largest tables
+              shell: bash
+              run: docker compose exec -T app php tests/Performance/perf.php growth-check | tee "$RUNNER_TEMP/growth.md"
+
+            - name: Show the growth check
+              if: always()
+              run: |
+                  if [ -f "$RUNNER_TEMP/growth.md" ]; then
+                      cat "$RUNNER_TEMP/growth.md" >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
+            - name: Stop the local environment
+              if: always()
+              run: docker compose down

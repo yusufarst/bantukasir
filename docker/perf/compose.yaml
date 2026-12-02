@@ -1,0 +1,155 @@
+# The temporary performance target of TASK-048 (DECISIONS D-159; ENVIRONMENTS
+# section 2, "Performance target", and section 17.2), on the intended server beside
+# its other services, never instead of them. Its own PostgreSQL, created by the setup
+# script of ENV-30 with the marker performance and three roles of its own, holds the
+# synthetic dataset of the harness only; its application is the performance image of
+# docker/perf/Dockerfile, which CI built; k6 runs only for a run. Every container has
+# an explicit memory and processor limit, a raised score for the kernel's choice when
+# memory runs out, and the label com.bantukasir.perf=temporary. Nothing is published:
+# the network is internal, so no port reaches the host or the outside, and the
+# shared proxy, the firewall, staging and the other services are not touched.
+#
+# The operator never runs this file by hand: tests/Performance/operator/perf01-runner.sh
+# sets every variable below, makes every password and the application key at run time,
+# never prints them, and removes them with its temporary folder. CI's rehearsal runs
+# the same runner (.github/workflows/performance.yml).
+
+name: bantukasir-perf
+
+x-perf-labels: &perf-labels
+    com.bantukasir.perf: temporary
+
+x-perf-logging: &perf-logging
+    driver: json-file
+    options:
+        max-size: "10m"
+        max-file: "3"
+
+services:
+    perf-db:
+        image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        environment:
+            POSTGRES_DB: postgres
+            POSTGRES_PASSWORD: ${PERF_DB_SUPERUSER_PASSWORD:?the runner sets it}
+        volumes:
+            - perf-db-data:/var/lib/postgresql
+        networks:
+            - perf
+        cpus: ${PERF_DB_CPUS:-1.0}
+        mem_limit: ${PERF_DB_MEMORY:-1536m}
+        memswap_limit: ${PERF_DB_MEMORY:-1536m}
+        oom_score_adj: 500
+        pids_limit: 512
+        labels: *perf-labels
+        logging: *perf-logging
+        healthcheck:
+            test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+    perf-db-setup:
+        # ENV-30's script, unchanged, with the marker performance (ENV-04; D-159).
+        image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-d", "postgres", "-f", "/setup/setup.sql"]
+        environment:
+            PGHOST: perf-db
+            PGUSER: postgres
+            PGPASSWORD: ${PERF_DB_SUPERUSER_PASSWORD:?the runner sets it}
+            BANTUKASIR_SETUP_DATABASE: bantukasir_perf
+            BANTUKASIR_SETUP_MARKER: performance
+            BANTUKASIR_SETUP_MIGRATION_ROLE: bk_perf_migration
+            BANTUKASIR_SETUP_RUNTIME_ROLE: bk_perf_runtime
+            BANTUKASIR_SETUP_BACKUP_ROLE: bk_perf_backup
+            BANTUKASIR_SETUP_MIGRATION_PASSWORD: ${PERF_DB_MIGRATION_PASSWORD:?the runner sets it}
+            BANTUKASIR_SETUP_RUNTIME_PASSWORD: ${PERF_DB_RUNTIME_PASSWORD:?the runner sets it}
+            BANTUKASIR_SETUP_BACKUP_PASSWORD: ${PERF_DB_BACKUP_PASSWORD:?the runner sets it}
+        volumes:
+            - ${PERF_SETUP_SQL:-../../database/setup/setup.sql}:/setup/setup.sql:ro
+        networks:
+            - perf
+        cpus: 0.5
+        mem_limit: 128m
+        oom_score_adj: 500
+        labels: *perf-labels
+        logging: *perf-logging
+        depends_on:
+            perf-db:
+                condition: service_healthy
+        restart: "no"
+
+    perf-app:
+        # The performance image by the name the runner loaded it under; role web,
+        # debug off, the release's caches, plain HTTP on the internal network only.
+        image: ${PERF_IMAGE:?the runner sets it}
+        environment:
+            APP_ENV: performance
+            APP_ENVIRONMENT_NAME: performance
+            APP_PROCESS_ROLE: web
+            APP_DEBUG: "false"
+            APP_KEY: ${PERF_APP_KEY:?the runner sets it}
+            APP_URL: "http://perf-app:8080"
+            APP_TRUSTED_HOSTS: "perf-app"
+            DB_CONNECTION: pgsql
+            DB_HOST: perf-db
+            DB_PORT: "5432"
+            DB_DATABASE: bantukasir_perf
+            DB_USERNAME: bk_perf_runtime
+            DB_PASSWORD: ${PERF_DB_RUNTIME_PASSWORD:?the runner sets it}
+            SESSION_DRIVER: database
+            CACHE_STORE: database
+            SESSION_SECURE_COOKIE: "false"
+            PERF_REVISION: ${PERF_REVISION:-}
+            PERF_HEAD: ${PERF_HEAD:-}
+            PERF_LOAD_TOOL: "k6 2.3.0"
+            # 1 only in CI's rehearsal, whose records say NOT_RUN (tests/Performance/Recorder.php).
+            PERF_REHEARSAL: ${PERF_REHEARSAL:-}
+            PERF_HOST: ${PERF_HOST_KIND:-the intended server, the performance target's containers}
+        volumes:
+            - perf-results:/var/www/html/storage/app/perf
+        networks:
+            - perf
+        cpus: ${PERF_APP_CPUS:-2.0}
+        mem_limit: ${PERF_APP_MEMORY:-1536m}
+        memswap_limit: ${PERF_APP_MEMORY:-1536m}
+        oom_score_adj: 500
+        pids_limit: 256
+        labels: *perf-labels
+        logging: *perf-logging
+        depends_on:
+            perf-db:
+                condition: service_healthy
+
+    k6:
+        # The load tool of TASK-043, pinned by digest, for one run at a time; as root,
+        # because the results volume belongs to the image's www-data.
+        image: grafana/k6:2.3.0@sha256:2dd4756ec6e14e62778916e1eb850108e4b499304c02df56760fa0bdb0fba0b8
+        profiles: ["load"]
+        user: root
+        environment:
+            PERF_BASE_URL: "http://perf-app:8080"
+            PERF_PLAN: /results/plan.json
+            PERF_OUT: /results
+        volumes:
+            - perf-results:/results
+            - ${PERF_SCENARIO:-../../tests/Performance/scenarios/perf01.js}:/scenarios/perf01.js:ro
+        networks:
+            - perf
+        cpus: ${PERF_K6_CPUS:-0.5}
+        mem_limit: ${PERF_K6_MEMORY:-512m}
+        memswap_limit: ${PERF_K6_MEMORY:-512m}
+        oom_score_adj: 500
+        labels: *perf-labels
+        logging: *perf-logging
+
+volumes:
+    perf-db-data:
+        labels: *perf-labels
+    perf-results:
+        labels: *perf-labels
+
+networks:
+    # Internal: no published port and no route to the outside.
+    perf:
+        internal: true
+        labels: *perf-labels

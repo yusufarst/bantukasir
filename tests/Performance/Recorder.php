@@ -11,12 +11,24 @@ use Illuminate\Support\Facades\DB;
  * as measured, with its samples and failures, beside the proposed budget, which a dry run never judges.
  *
  * A run outside the intended server is a dry run, and its record says so: PERF01 stays NOT_RUN until
- * TASK-048 runs it there (AC-043-03; TEST_STRATEGY TS-01, TS-09). The host is described by its kind,
- * its processors and memory, never by a name or an address (EXC-61, EXC-63).
+ * TASK-048 runs it there (AC-043-03; TEST_STRATEGY TS-01, TS-09). A run in the environment
+ * `performance`, the temporary performance target of ENVIRONMENTS section 2 on the intended server
+ * (D-159), is PERF01's measurement: its record sets each budget's observed statistic beside the
+ * proposed budget as WITHIN, MISS or NO_SAMPLE, which the Owner accepts or sends to change control
+ * (AC-048-01); it never says FINAL_PASS. The host is described by its kind, its processors and memory,
+ * never by a name or an address (EXC-61, EXC-63).
  */
 final class Recorder
 {
     public const string LABEL = 'DRY RUN: not PERF01 evidence. PERF01 stays NOT_RUN until TASK-048 runs it on the intended server.';
+
+    /** The environment of the performance target (ENVIRONMENTS section 2 and ENV-04; D-159). */
+    public const string TARGET = 'performance';
+
+    public const string TARGET_LABEL = 'PERF01 MEASUREMENT on the performance target (D-159): each budget is a proposal until the Owner accepts it; no verdict here is FINAL_PASS.';
+
+    /** The label of CI's rehearsal of the operator runner (PERF_REHEARSAL=1), which judges but proves nothing. */
+    public const string REHEARSAL_LABEL = 'REHEARSAL of the performance target on CI: not PERF01 evidence. PERF01 stays NOT_RUN until the operator runs it on the intended server.';
 
     /**
      * @param  array<mixed>  $plan  the plan of the run (perf.php plan)
@@ -26,6 +38,7 @@ final class Recorder
     public static function record(array $plan, array $summary, string $reconciliationAfter, ?int $reconciliationAfterMs = null): array
     {
         $metrics = is_array($summary['metrics'] ?? null) ? $summary['metrics'] : [];
+        $target = app()->environment(self::TARGET);
         $results = [];
 
         foreach (Budgets::METRICS as $metric => $budget) {
@@ -34,20 +47,26 @@ final class Recorder
             $observed = $values[$budget['statistic']] ?? null;
             $samples = $values['count'] ?? 0;
             $failed = $failures['count'] ?? 0;
+            $observedMs = is_int($observed) || is_float($observed) ? (int) round($observed) : null;
+            $sampleCount = is_int($samples) || is_float($samples) ? (int) $samples : 0;
 
             $results[$metric] = [
                 'operation' => $budget['operation'],
                 'statistic' => $budget['statistic'],
                 'budgetMs' => $budget['milliseconds'],
-                'observedMs' => is_int($observed) || is_float($observed) ? (int) round($observed) : null,
-                'samples' => is_int($samples) || is_float($samples) ? (int) $samples : 0,
+                'observedMs' => $observedMs,
+                'samples' => $sampleCount,
                 'failures' => is_int($failed) || is_float($failed) ? (int) $failed : 0,
+                // A dry run never judges a budget (AC-043-03); the performance target's run does (D-159).
+                'verdict' => $target ? self::verdict($observedMs, $budget['milliseconds'], $sampleCount) : null,
             ];
         }
 
+        $rehearsal = $target && self::env('PERF_REHEARSAL') === '1';
+
         return [
-            'label' => self::LABEL,
-            'perf01' => 'NOT_RUN',
+            'label' => $target ? ($rehearsal ? self::REHEARSAL_LABEL : self::TARGET_LABEL) : self::LABEL,
+            'perf01' => $target && ! $rehearsal ? 'MEASURED' : 'NOT_RUN',
             'run' => $plan['run'] ?? null,
             'runs' => $plan['runs'] ?? null,
             'startedAt' => $plan['startedAt'] ?? null,
@@ -71,6 +90,7 @@ final class Recorder
                 'scenarioSeconds' => $plan['seconds'] ?? null,
             ],
             'indexes' => self::indexes(),
+            'trigramIndexes' => self::trigramIndexes(),
             'host' => self::host(),
             'dataset' => $plan['dataset'] ?? null,
             'load' => Budgets::LOAD,
@@ -87,24 +107,73 @@ final class Recorder
     public static function markdown(array $record): string
     {
         $reconciliation = is_array($record['reconciliation'] ?? null) ? $record['reconciliation'] : [];
+        $results = is_array($record['results'] ?? null) ? $record['results'] : [];
+        // The verdicts of the performance target's run and of its rehearsal; a dry run has none.
+        $measured = array_filter($results, static fn (mixed $result): bool => is_array($result) && is_string($result['verdict'] ?? null)) !== [];
         $lines = [
-            '**'.self::LABEL.'**',
+            '**'.(is_string($record['label'] ?? null) ? $record['label'] : self::LABEL).'**',
             '',
             sprintf('Run %s of %s, revision %s (head %s), reconciliation of every product before %s (%s ms) and after %s (%s ms).', self::text($record['run'] ?? null), self::text($record['runs'] ?? null), self::text($record['revision'] ?? null), self::text($record['head'] ?? null), self::text($reconciliation['before'] ?? null), self::text($reconciliation['beforeMs'] ?? null), self::text($reconciliation['after'] ?? null), self::text($reconciliation['afterMs'] ?? null)),
             '',
-            '| Operation | Proposed budget | Statistic | Observed (ms) | Samples | Failures |',
-            '| --- | --- | --- | --- | --- | --- |',
+            $measured ? '| Operation | Proposed budget | Statistic | Observed (ms) | Samples | Failures | Verdict |' : '| Operation | Proposed budget | Statistic | Observed (ms) | Samples | Failures |',
+            $measured ? '| --- | --- | --- | --- | --- | --- | --- |' : '| --- | --- | --- | --- | --- | --- |',
         ];
 
-        foreach (is_array($record['results'] ?? null) ? $record['results'] : [] as $result) {
+        foreach ($results as $result) {
             if (! is_array($result)) {
                 continue;
             }
 
-            $lines[] = sprintf('| %s | %s ms | %s | %s | %s | %s |', self::text($result['operation'] ?? null), self::text($result['budgetMs'] ?? null), self::text($result['statistic'] ?? null), self::text($result['observedMs'] ?? null), self::text($result['samples'] ?? null), self::text($result['failures'] ?? null));
+            $row = sprintf('| %s | %s ms | %s | %s | %s | %s |', self::text($result['operation'] ?? null), self::text($result['budgetMs'] ?? null), self::text($result['statistic'] ?? null), self::text($result['observedMs'] ?? null), self::text($result['samples'] ?? null), self::text($result['failures'] ?? null));
+            $lines[] = $measured ? $row.' '.self::text($result['verdict'] ?? null).' |' : $row;
+        }
+
+        if ($measured) {
+            foreach (is_array($record['trigramIndexes'] ?? null) ? $record['trigramIndexes'] : [] as $index) {
+                if (is_array($index)) {
+                    $lines[] = '';
+                    $lines[] = sprintf('Trigram index %s on %s: %s bytes.', self::text($index['index'] ?? null), self::text($index['table'] ?? null), self::text($index['bytes'] ?? null));
+                }
+            }
         }
 
         return implode("\n", $lines)."\n";
+    }
+
+    /**
+     * A budget's verdict on the performance target (D-159): WITHIN when the statistic its budget names
+     * is at most the proposed budget, MISS when above it, NO_SAMPLE when the run measured nothing. A
+     * MISS goes through change control (TASK-048 scope item 4); none of these is the Owner's acceptance.
+     */
+    public static function verdict(?int $observedMs, int $budgetMs, int $samples): string
+    {
+        if ($samples === 0 || $observedMs === null) {
+            return 'NO_SAMPLE';
+        }
+
+        return $observedMs <= $budgetMs ? 'WITHIN' : 'MISS';
+    }
+
+    /**
+     * Every trigram index of the schema public (pg_trgm; TASK-048 scope item 2, "measure the trigram
+     * index"), with its table and its size on disk.
+     *
+     * @return list<array{index: string, table: string, bytes: int}>
+     */
+    public static function trigramIndexes(): array
+    {
+        $rows = DB::select("select i.indexname, i.tablename, pg_catalog.pg_relation_size(pg_catalog.format('%I.%I', i.schemaname, i.indexname)::regclass) as bytes from pg_catalog.pg_indexes i where i.schemaname = 'public' and i.indexdef like '%trgm_ops%' order by i.tablename, i.indexname");
+        $indexes = [];
+
+        foreach ($rows as $row) {
+            $values = (array) $row;
+
+            if (is_string($values['indexname'] ?? null) && is_string($values['tablename'] ?? null) && is_int($values['bytes'] ?? null)) {
+                $indexes[] = ['index' => $values['indexname'], 'table' => $values['tablename'], 'bytes' => $values['bytes']];
+            }
+        }
+
+        return $indexes;
     }
 
     /**
