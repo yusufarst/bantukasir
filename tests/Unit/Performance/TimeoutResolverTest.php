@@ -97,6 +97,15 @@ final class TimeoutResolverTest extends TestCase
         $unread = TimeoutResolver::resolve(self::input(['proxy-version' => 'Version: 3.2.0', 'ingress:a.yaml' => '{"http": {"routers": ']));
         $this->assertSame('MISSING', self::byName($unread['settings'])['the entry point of BantuKasir\'s HTTPS routers']['status']);
 
+        // A servers transport whose value is no duration is MISSING, never the version's default.
+        $unparsed = self::byName(TimeoutResolver::resolve(self::input([
+            'proxy-version' => 'Version: 3.2.0',
+            'labels' => "traefik.http.services.app.loadbalancer.serverstransport=bk@file\n",
+            'ingress:a.yaml' => '{"http": {"routers": {"main": {"entryPoints": ["https"], "tls": {}}}, "serversTransports": {"bk": {"forwardingTimeouts": {"dialTimeout": "soon"}}}}}',
+        ]))['settings']);
+        $this->assertSame('MISSING', $unparsed['servers transport bk: forwardingTimeouts.dialTimeout']['status']);
+        $this->assertSame('RESOLVED', $unparsed['servers transport bk: forwardingTimeouts.idleConnTimeout']['status']);
+
         $noProxy = TimeoutResolver::resolve(self::input([]));
         $this->assertSame('MISSING', self::byName($noProxy['settings'])['every setting']['status']);
         $this->assertStringContainsString('P3_MISSING ', TimeoutResolver::markdown($noProxy));

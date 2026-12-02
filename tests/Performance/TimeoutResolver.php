@@ -374,6 +374,7 @@ final class TimeoutResolver
                 $value = $ingress['transports'][$transport][$key] ?? null;
                 $settings[] = match (true) {
                     $value !== null => self::resolved($layer, $name, $value, 'BantuKasir\'s ingress file'),
+                    array_key_exists($key, $ingress['transports'][$transport] ?? []) => self::missing($layer, $name, 'BantuKasir\'s ingress file holds a value that is no duration'),
                     isset($ingress['transports'][$transport]) && $defaults !== null => self::resolved($layer, $name, $defaults[$key], 'not set in its definition: Traefik\'s documented default'),
                     default => self::missing($layer, $name, 'the application\'s labels name a servers transport whose definition the runner could not read'),
                 };
