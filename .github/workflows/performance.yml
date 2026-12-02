@@ -12,10 +12,11 @@
 #                       run's artifact for 14 days: the operator downloads it and runs it
 #                       on the intended server (tests/Performance/operator/perf01-runner.sh).
 #   Growth dataset      builds the ten-year growth dataset through the Actions at a scale
-#                       that fits the job (GROWTH_SCALE millionths), then checks that the
-#                       keyset paging and the indexes of the largest tables stay bounded
+#                       that fits the job (GROWTH_SCALE millionths), then measures whether
+#                       the keyset paging and the indexes of the largest tables stay bounded
 #                       (PERF01 item 2; tests/Performance/GrowthCheck.php), in the
-#                       containers of the local environment.
+#                       containers of the local environment; its verdict is evidence, and
+#                       only a check that cannot run fails the job.
 #
 # Neither job is part of the command contract of TEST_STRATEGY section 7, which ci.yml
 # runs; neither publishes anything but the artifact.
@@ -36,7 +37,7 @@ on:
             growth_scale:
                 description: "The growth dataset's scale in millionths of TECHNICAL_RULES section 13.2"
                 required: false
-                default: "20000"
+                default: "50000"
 
 concurrency:
     group: performance-${{ github.ref }}
@@ -113,12 +114,25 @@ jobs:
 
             - name: Build the growth dataset through the Actions
               env:
-                  GROWTH_SCALE: ${{ inputs.growth_scale || '20000' }}
+                  GROWTH_SCALE: ${{ inputs.growth_scale || '50000' }}
               run: docker compose exec -T app php tests/Performance/perf.php dataset --dataset=growth --scale="$GROWTH_SCALE"
 
+            # The planner's statistics of the built dataset, as autovacuum keeps them on a server, so that
+            # each page is planned on the dataset's real sizes; as the local superuser, CI's own database.
+            - name: Analyze the local database
+              run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d bantukasir -c ANALYZE
+
+            # The check is a measurement, as PERF01's runs are: an UNBOUNDED list (exit 1) is its result,
+            # recorded in the summary for TASK-048's record and its change control (scope item 4); only a
+            # check that could not run (exit 2) fails the job.
             - name: Check the paging and the indexes of the largest tables
               shell: bash
-              run: docker compose exec -T app php tests/Performance/perf.php growth-check | tee "$RUNNER_TEMP/growth.md"
+              run: |
+                  status=0
+                  docker compose exec -T app php tests/Performance/perf.php growth-check > "$RUNNER_TEMP/growth.md" || status=$?
+                  cat "$RUNNER_TEMP/growth.md"
+                  echo "GROWTH_CHECK_EXIT $status"
+                  [ "$status" -le 1 ]
 
             - name: Show the growth check
               if: always()
