@@ -367,6 +367,7 @@ The server's memory and the operator's machine are fixed: no added memory, no sp
   - The measured footprint and the worker pool of `docker/app/php-fpm.conf` are checked against the limits (TASK-048, step P-2 of the runner).
   - The operation window is agreed with the other service's owner through the Owner, clear of its backup window (D-157 item 8).
   - A budget missed because the headroom is small goes through change control (TASK-048 scope item 4).
+  - **HOLD (D-160).** The run on the server is on HOLD until the Owner lifts it; the operator runs nothing of TASK-048's runner meanwhile. The limits that the first bullet of this section asks to record here are not recorded yet: staging's 1,024 MiB for the application and 1,024 MiB for PostgreSQL are the Owner's report, and no production limit is set. TASK-048's evidence section 9.8 proposes them, with the benchmark at the same limits, for the Owner's approval.
 - **The restore drill off the VPS** (BACKUP_RECOVERY section 8). Its feasibility on existing hardware is **not yet verified**. It is measured by the first complete RB-02 on staging's backups, on the machine that will hold the production drill, in TASK-045.
   - **What a complete RB-02 needs.** RB-02 is more than a database restore:
     - the manifest's release image, pulled by digest;
