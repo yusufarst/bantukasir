@@ -365,6 +365,8 @@ copy_out() {
 
 p1_argon() {
     section "3. P-1 — Argon2id (ADR-004 item 7)"
+    # Its hashes are no rest: P-2's footprint at rest is read before them.
+    phase p1
     harness argon2 --hashes="$PERF_ARGON_HASHES" >> "$REPORT" || fail 5 "P-1 failed"
     copy_out argon2.json
     line ""
@@ -414,7 +416,9 @@ runs() {
 p2_pool() {
     local children rest peak workers_peak worker_max floor app_limit
     section "6. P-2 — the worker pool and the memory"
-    children="$(compose exec -T perf-app sh -c "grep -E '^pm\\.max_children' /usr/local/etc/php-fpm.d/zzz-bantukasir.conf | tr -dc '0-9'" 2>/dev/null || echo unknown)"
+    # The first pool of the file is the application's ([www]); the second only times the workers.
+    children="$(compose exec -T perf-app sh -c "grep -m1 -E '^pm\\.max_children' /usr/local/etc/php-fpm.d/zzz-bantukasir.conf | tr -dc '0-9'" 2>/dev/null || echo unknown)"
+    [ -n "$children" ] || children=unknown
     rest="$(awk -F';' '$2 == "rest" && $5 == "perf-app" { if ($6 > m) m = $6 } END { print m + 0 }' "$MONITOR")"
     peak="$(awk -F';' '$2 ~ /^run-/ && $5 == "perf-app" { if ($6 > m) m = $6 } END { print m + 0 }' "$MONITOR")"
     workers_peak="$(awk -F';' '$2 ~ /^run-/ && $5 == "perf-app" { if ($8 > m) m = $8 } END { print m + 0 }' "$MONITOR")"
@@ -440,7 +444,7 @@ p3_timeouts() {
     section "7. P-3 — the timeouts of TR-TIME-03"
     line "| Where | Setting | Value |"
     line "| --- | --- | --- |"
-    compose exec -T perf-app sh -c "grep -hE '^(request_terminate_timeout)' /usr/local/etc/php-fpm.d/zzz-bantukasir.conf; grep -rhoE '(fastcgi|proxy|client|send|keepalive)_[a-z_]*timeout[[:space:]]+[^;]+' /etc/nginx/ 2>/dev/null" 2>/dev/null \
+    compose exec -T perf-app sh -c "grep -m1 -hE '^request_terminate_timeout' /usr/local/etc/php-fpm.d/zzz-bantukasir.conf; grep -rhoE '(fastcgi|proxy|client|send|keepalive)_[a-z_]*timeout[[:space:]]+[^;]+' /etc/nginx/ 2>/dev/null" 2>/dev/null \
         | sed -E 's/[[:space:]]*=[[:space:]]*/ /; s/[[:space:]]+/ /g' \
         | awk '{ printf "| The image | %s | %s |\n", $1, $2 }' >> "$REPORT" || true
     if [ -n "$PERF_PROXY_CONTAINER" ]; then
@@ -510,7 +514,7 @@ report_header() {
             echo "# PERF01 — the operator's run on the intended server (TASK-048, D-159)"
         fi
         echo ""
-        echo "- Revision \`$PERF_REVISION\`${PERF_HEAD:+, pull request head \`$PERF_HEAD\`}; performance image \`$PERF_IMAGE_ID\`."
+        echo "- Revision \`$PERF_REVISION\` of the branch, built by CI run ${PERF_BUILD_RUN:-unknown}; performance image \`$PERF_IMAGE_ID\`."
         echo "- Started $(date -u +%Y-%m-%dT%H:%M:%SZ) (UTC); $(TZ=Asia/Jakarta date +'%d %B %Y %H:%M') WIB."
         echo "- Dataset: the provisional base dataset (gate G2 OPEN, OPEN_ITEMS T-09), scale $PERF_SCALE millionths, seed $PERF_SEED. The growth dataset's check (PERF01 item 2) runs in CI (D-159), not here."
     } > "$REPORT"
