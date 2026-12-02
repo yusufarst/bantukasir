@@ -12,6 +12,7 @@ use App\Domain\Commands\Envelope;
 use App\Domain\Commands\Operations;
 use App\Queries\Audit\ActivityLog;
 use App\Support\Time\Clock;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +20,7 @@ use Tests\Harness\Channels\ChannelInspector;
 use Tests\Harness\Commands\CommandRequests;
 use Tests\Harness\DatabaseTestCase;
 use Tests\Harness\Fixtures\TokoContoh;
+use Tests\Harness\Paging\KeysetWalk;
 
 /**
  * RP-612 "Riwayat aktivitas" and RP-613 "Riwayat keamanan" with their entries UXI-330 and UXI-331 on UXP-601
@@ -37,6 +39,7 @@ final class AuditViewsTest extends DatabaseTestCase
 {
     use ChannelInspector;
     use CommandRequests;
+    use KeysetWalk;
 
     private const string ACTIVITY = '/settings/activity';
 
@@ -180,6 +183,42 @@ final class AuditViewsTest extends DatabaseTestCase
         $last = (array) ($this->propsOf($this->get(self::ACTIVITY.'?'.self::ON_DAY.'&perPage=2&after='.self::text($second['nextCursor'] ?? null))->assertOk())['events'] ?? []);
         $this->assertSame([['PRODUCT_CREATE', 'CATEGORY_CREATE'], null], [array_column($this->rowsOfPage($last), 'action'), $last['nextCursor'] ?? null]);
         $this->assertIsString($last['previousCursor'] ?? null);
+    }
+
+    public function test_each_neighbour_check_reads_the_nearest_event_in_order_and_keeps_every_cursor(): void
+    {
+        // TASK-048 R-2, option B of D-161: whether an event lies beyond a page is asked as the nearest one in
+        // the log's order, one row, under the same filters and the reader's scope (BR-AUD-04: no SECURITY
+        // event for a reader who is not the Owner), so every cursor of every page, both ways, is what it was.
+        // The events of one command share their time, so the identifier breaks the tie.
+        $product = TokoContoh::product('PEN-01', ['name' => 'Pulpen Hitam', 'sellingPrice' => '5000']);
+        TokoContoh::receive([['productId' => $product, 'quantity' => '10', 'cost' => ['status' => 'KNOWN', 'amount' => '3000']]], 'NOTA-7');
+        $session = TokoContoh::openSession('Rina', TokoContoh::register('LACI-1', 'Laci 1'));
+        $sale = TokoContoh::sell('Rina', $session, [['productId' => $product, 'quantity' => '1']]);
+        $this->travel(1)->minutes();
+        TokoContoh::sell('Rina', $session, [['productId' => $product, 'quantity' => '2']]);
+        $sessionNumber = self::text($this->observer()->table('cash_sessions')->where('id', $session)->value('session_number'));
+        $saleNumber = self::text($this->observer()->table('sales')->where('id', $sale)->value('sale_number'));
+        $rina = $this->people['Rina']['id'];
+        $none = ['from' => null, 'to' => null, 'user' => null, 'action' => null, 'product' => null, 'session' => null, 'reference' => null];
+        $all = static fn (Builder $q): Builder => $q;
+        $cases = [
+            'the Owner, every event' => [true, $none, $all],
+            'not the Owner, the business audit' => [false, $none, static fn (Builder $q): Builder => $q->where('category', 'BUSINESS')],
+            'the Owner, one day' => [true, ['from' => self::DAY, 'to' => self::DAY] + $none, static fn (Builder $q): Builder => $q->where('occurred_at', '>=', '2026-11-14T17:00:00Z')->where('occurred_at', '<', '2026-11-15T17:00:00Z')],
+            'the Owner, one user' => [true, ['user' => $rina] + $none, static fn (Builder $q): Builder => $q->where('actor_user_id', $rina)],
+            'the Owner, one type' => [true, ['action' => 'SALE_CHECKOUT'] + $none, static fn (Builder $q): Builder => $q->where('action', 'SALE_CHECKOUT')],
+            'the Owner, one product' => [true, ['product' => $product] + $none, static fn (Builder $q): Builder => $q->where('product_id', $product)],
+            'the Owner, one session' => [true, ['session' => $sessionNumber] + $none, static fn (Builder $q): Builder => $q->where('cash_session_id', $session)],
+            'the Owner, a Sale by its number' => [true, ['reference' => $saleNumber] + $none, static fn (Builder $q): Builder => $q->where(static fn (Builder $inner): Builder => $inner->where('reference', $saleNumber)->orWhere(static fn (Builder $named): Builder => $named->where('subject_type', 'sale')->where('subject_id', $sale)))],
+        ];
+
+        foreach ($cases as $label => [$owner, $filters, $where]) {
+            $read = static fn (?string $after, ?string $before): array => app(ActivityLog::class)->list($filters + ['after' => $after, 'before' => $before, 'perPage' => 1], $owner);
+            $expected = self::keysetIdentifiers($where($this->observer()->table('audit_events'))->orderByDesc('occurred_at')->orderByDesc('id')->pluck('id')->all());
+
+            $this->assertKeysetWalk($read, $expected, 'audit_events', $label);
+        }
     }
 
     public function test_an_event_keeps_the_name_of_its_moment_and_a_combined_account_names_one_identity(): void

@@ -18,12 +18,20 @@
  *       Reads the summary that the load tool exported for run N, runs the reconciliation again, writes
  *       the record (Recorder) and prints it as a table. A dry run: PERF01 stays NOT_RUN; on the
  *       performance target the record is PERF01's measurement, each budget WITHIN, MISS or NO_SAMPLE.
- *   php tests/Performance/perf.php growth-check
+ *   php tests/Performance/perf.php growth-check [--scale=N]
  *       On a growth dataset, the paging and indexes of the largest tables (GrowthCheck, PERF01 item 2),
- *       kept in storage/app/perf/growth.json and printed; exit 1 when a list is UNBOUNDED.
+ *       kept in storage/app/perf/growth.json and printed with the dataset's scale and the limits of a
+ *       scaled result; exit 1 when a list is UNBOUNDED.
  *   php tests/Performance/perf.php argon2 [--hashes=20]
  *       ADR-004 item 7: the time of one Argon2id hash at the configured parameters of config/hashing.php
  *       and at two stronger candidates, in this container, kept in storage/app/perf/argon2.json.
+ *   php tests/Performance/perf.php argon2-fit --children=N --worker=MiB --limit=MiB
+ *       P-2's check of each set of argon2.json: the pool full, each worker holding its largest measured
+ *       size plus the set's memory cost, within the application container's limit (Argon2Timing::fit).
+ *   php tests/Performance/perf.php timeouts < sections
+ *       P-3: the effective timeouts of the path from what the runner read on the server (TimeoutResolver),
+ *       printed as a table with the relations of TECHNICAL_RULES section 9; exit 0 when every setting is
+ *       resolved or documented and every relation holds, 1 otherwise.
  *
  * The last day of a dataset defaults to yesterday in Asia/Jakarta, so that its history ends before the
  * real clock that the server reads.
@@ -38,6 +46,7 @@ use Tests\Performance\Dataset\DatasetSize;
 use Tests\Performance\GrowthCheck;
 use Tests\Performance\Plan;
 use Tests\Performance\Recorder;
+use Tests\Performance\TimeoutResolver;
 
 $root = dirname(__DIR__, 2);
 
@@ -110,12 +119,14 @@ try {
                 echo 'PERF_DRY_RUN_INCOMPLETE no sample of '.implode(', ', $missing)."\n";
             }
 
-            exit($after === ReconciliationRuns::CLEAN && $missing === [] ? 0 : 1);
+            // 1: the reconciliation after the run is not clean; 3: a metric has no sample (the runner's
+            // completeness gate reads it as a missing measurement, D-161 Q-5).
+            exit($after !== ReconciliationRuns::CLEAN ? 1 : ($missing !== [] ? 3 : 0));
 
         case 'growth-check':
             $growth = GrowthCheck::run();
             $write('growth.json', $growth);
-            echo GrowthCheck::markdown($growth);
+            echo GrowthCheck::markdown($growth, isset($options['scale']) ? $number('scale', 0) : null);
 
             exit($growth['verdict'] === 'BOUNDED' ? 0 : 1);
 
@@ -126,8 +137,21 @@ try {
 
             exit(0);
 
+        case 'argon2-fit':
+            $fit = Argon2Timing::fit($read('argon2.json'), $number('children', 0), $number('worker', 0), $number('limit', 0));
+            echo $fit['markdown'];
+
+            exit($fit['configuredFits'] ? 0 : 1);
+
+        case 'timeouts':
+            $timeouts = TimeoutResolver::resolve((string) stream_get_contents(STDIN));
+            $write('timeouts.json', $timeouts);
+            echo TimeoutResolver::markdown($timeouts);
+
+            exit($timeouts['missing'] === 0 && $timeouts['failed'] === 0 ? 0 : 1);
+
         default:
-            throw new InvalidArgumentException('Usage: perf.php dataset|plan|record|growth-check|argon2 [options]');
+            throw new InvalidArgumentException('Usage: perf.php dataset|plan|record|growth-check|argon2|argon2-fit|timeouts [options]');
     }
 } catch (Throwable $failure) {
     fwrite(STDERR, sprintf("PERF_FAILED %s %s\n", $failure::class, $failure->getMessage()));

@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Queries\Inventory\StockHistory;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Harness\Channels\ChannelInspector;
 use Tests\Harness\Commands\CommandRequests;
 use Tests\Harness\DatabaseTestCase;
 use Tests\Harness\Fixtures\TokoContoh;
+use Tests\Harness\Paging\KeysetWalk;
 
 /**
  * RP-401 to RP-403 and the section "Stok" of RP-302 (AC-022-04, AC-022-05; ROUTE_CONTRACTS
@@ -23,6 +26,7 @@ final class StockPagesTest extends DatabaseTestCase
 {
     use ChannelInspector;
     use CommandRequests;
+    use KeysetWalk;
 
     private int $pen = 0;
 
@@ -153,6 +157,33 @@ final class StockPagesTest extends DatabaseTestCase
             }
 
             $this->assertSame(array_slice($expected, 0, -1), $backward, $filter);
+        }
+    }
+
+    public function test_each_neighbour_check_reads_the_nearest_movement_in_order_and_keeps_every_cursor(): void
+    {
+        // TASK-048 R-2 (D-161; the growth finding G-1): whether a movement lies beyond a page is asked as the
+        // nearest one in the history's order — by time and identifier, or by the product's sequence — one
+        // row, under the same filters, so every cursor of every page, forward and backward, is what it was.
+        // Two of the movements share their time (the last document), so the identifier breaks the tie.
+        $pen = $this->pen;
+        $paper = $this->paper;
+        $none = ['products' => [], 'type' => null, 'from' => null, 'to' => null];
+        $byTime = static fn (Builder $q): Builder => $q->orderByDesc('recorded_at')->orderByDesc('id');
+        $cases = [
+            'every movement' => [$none, $byTime],
+            'one product' => [['products' => [$pen]] + $none, static fn (Builder $q): Builder => $q->where('product_id', $pen)->orderByDesc('product_sequence')],
+            'the products of an adjustment' => [['products' => [$pen, $paper]] + $none, static fn (Builder $q): Builder => $byTime($q->whereIn('product_id', [$pen, $paper]))],
+            'one type' => [['type' => 'RECEIPT'] + $none, static fn (Builder $q): Builder => $byTime($q->where('movement_type', 'RECEIPT'))],
+            'a type without movements' => [['type' => 'MANUAL_ISSUE'] + $none, static fn (Builder $q): Builder => $byTime($q->where('movement_type', 'MANUAL_ISSUE'))],
+            'one day' => [['from' => '2026-11-02', 'to' => '2026-11-02'] + $none, $byTime],
+        ];
+
+        foreach ($cases as $label => [$filters, $order]) {
+            $read = static fn (?string $after, ?string $before): array => app(StockHistory::class)($filters + ['after' => $after, 'before' => $before, 'perPage' => 1]);
+            $expected = self::keysetIdentifiers($order($this->observer()->table('stock_movements'))->pluck('id')->all());
+
+            $this->assertKeysetWalk($read, $expected, 'stock_movements', $label);
         }
     }
 

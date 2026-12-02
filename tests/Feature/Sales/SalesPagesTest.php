@@ -2,13 +2,18 @@
 
 namespace Tests\Feature\Sales;
 
+use App\Models\User;
+use App\Queries\Sales\SaleRecords;
+use Closure;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Harness\Channels\ChannelInspector;
 use Tests\Harness\Commands\CommandRequests;
 use Tests\Harness\DatabaseTestCase;
 use Tests\Harness\Fixtures\TokoContoh;
+use Tests\Harness\Paging\KeysetWalk;
 
 /**
  * The Sales pages of TASK-031 (AC-031-05; ROUTE_CONTRACTS RP-201, RP-202, RP-403; NAVIGATION_CONTRACTS
@@ -22,6 +27,7 @@ final class SalesPagesTest extends DatabaseTestCase
 {
     use ChannelInspector;
     use CommandRequests;
+    use KeysetWalk;
 
     private int $product = 0;
 
@@ -92,6 +98,41 @@ final class SalesPagesTest extends DatabaseTestCase
         $this->get('/sales')->assertStatus(403);
     }
 
+    public function test_each_neighbour_check_reads_the_nearest_sale_in_order_and_keeps_every_cursor(): void
+    {
+        // TASK-048 R-2 (D-161; the growth finding G-2): whether a Sale lies beyond a page is asked as the
+        // nearest one in the list's order, one row, under the same scope and filters, so every cursor of
+        // every page, forward and backward, is what it was (REQ-SALE-12; TR-PAGE-01 to TR-PAGE-03).
+        [, $rina2] = $this->sales();
+        $session = self::number($this->watcher()->table('sales')->where('id', $rina2)->value('cash_session_id'));
+
+        // Two more of Rina's Sales at one instant: the identifier breaks the tie.
+        TokoContoh::sell('Rina', $session, [['productId' => $this->product, 'quantity' => '1']]);
+        TokoContoh::sell('Rina', $session, [['productId' => $this->product, 'quantity' => '3']]);
+
+        $laci1 = $this->watcher()->table('cash_sessions')->where('register_id', $this->laci1)->pluck('id')->all();
+        $register = $this->laci1;
+        $rina = $this->people['Rina']['id'];
+        $dewi = $this->people['Dewi']['id'];
+        $none = ['from' => null, 'to' => null, 'number' => null, 'cashier' => null, 'register' => null];
+        $cases = [
+            'the Owner, every Sale' => ['Hendra', $none, static fn (Builder $q): Builder => $q],
+            'the Owner, one register' => ['Hendra', ['register' => $register] + $none, static fn (Builder $q): Builder => $q->whereIn('s.cash_session_id', $laci1)],
+            'the Owner, one cashier' => ['Hendra', ['cashier' => $dewi] + $none, static fn (Builder $q): Builder => $q->where('s.actor_user_id', $dewi)],
+            'the Owner, one day' => ['Hendra', ['from' => '2026-11-12', 'to' => '2026-11-12'] + $none, static fn (Builder $q): Builder => $q->where('s.business_date', '2026-11-12')],
+            'a cashier, her own' => ['Rina', $none, static fn (Builder $q): Builder => $q->where('s.actor_user_id', $rina)],
+            'a cashier, from one day' => ['Rina', ['from' => '2026-11-12'] + $none, static fn (Builder $q): Builder => $q->where('s.actor_user_id', $rina)->where('s.business_date', '>=', '2026-11-12')],
+            'a combined account, its own' => ['Dewi', $none, static fn (Builder $q): Builder => $q->where('s.actor_user_id', $dewi)],
+        ];
+
+        foreach ($cases as $label => [$person, $filters, $where]) {
+            $viewer = User::query()->findOrFail($this->people[$person]['id']);
+            $read = static fn (?string $after, ?string $before): array => app(SaleRecords::class)->list($viewer, $filters + ['after' => $after, 'before' => $before, 'perPage' => 1]);
+
+            $this->assertKeysetWalk($read, $this->expectedSales($where), 'sales', $label);
+        }
+    }
+
     public function test_one_sale_in_scope_with_its_lines_payment_and_session_and_not_found_outside_it(): void
     {
         [$rina1, $rina2, $dewi] = $this->sales();
@@ -153,6 +194,17 @@ final class SalesPagesTest extends DatabaseTestCase
         $this->travelTo('2026-11-12T04:00:00.000000Z');
 
         return [$rina1, $rina2, $dewi];
+    }
+
+    /**
+     * The Sales that the condition keeps, newest first by the commit's time, then identifier.
+     *
+     * @param  Closure(Builder): Builder  $where
+     * @return list<int>
+     */
+    private function expectedSales(Closure $where): array
+    {
+        return self::keysetIdentifiers($where($this->watcher()->table('sales as s'))->orderByDesc('s.committed_at')->orderByDesc('s.id')->pluck('s.id')->all());
     }
 
     /**

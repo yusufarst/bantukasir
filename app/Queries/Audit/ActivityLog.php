@@ -401,6 +401,10 @@ final class ActivityLog
     }
 
     /**
+     * Whether an event that the filters and the reader's scope keep lies beyond the position, asked as the
+     * nearest such event in the list's own order by `audit_events (occurred_at, id)`, one row, so that its
+     * cost does not grow with the page's depth or the table (TASK-048 R-2, option B of D-161).
+     *
      * @param  Filters  $filters
      * @param  list<int|string>  $position
      */
@@ -408,7 +412,8 @@ final class ActivityLog
     {
         $query = self::scoped($filters, $owner);
         self::beyond($query, Keyset::encode($position), $direction);
+        $order = $direction === '>' ? 'asc' : 'desc';
 
-        return $query->exists();
+        return $query->select('a.id')->orderBy('a.occurred_at', $order)->orderBy('a.id', $order)->limit(1)->first() !== null;
     }
 }

@@ -14,7 +14,9 @@ use Tests\Unit\StaticChecks\RunsChecks;
  * the release stage plus the harness; its Compose file limits every container, publishes nothing and
  * reaches nothing outside its internal network; the runner removes data only on its explicit
  * confirmation and only what is labelled as the performance environment's; and the workflow that builds
- * the bundle pins its actions and publishes no image.
+ * the bundle pins its actions and publishes no image. With D-161 (TASK-048 R-3, R-4): the target at
+ * staging's limits, compared before the run; staging and the proxy only read; the completeness gate; the
+ * growth job at both scales, failing on UNBOUNDED, with the index's rehearsal on populated data.
  */
 final class PerformanceTargetTest extends TestCase
 {
@@ -124,6 +126,85 @@ final class PerformanceTargetTest extends TestCase
         $this->assertStringContainsString('never a change of memory', $code);
     }
 
+    public function test_the_target_defaults_to_staging_limits_and_the_runner_compares_them_before_it_starts(): void
+    {
+        // D-161 Q-3: 1,024 MiB each for the application and PostgreSQL, staging's limits.
+        $compose = $this->file('docker/perf/compose.yaml');
+        $this->assertSame(2, substr_count($compose, '${PERF_APP_MEMORY:-1024m}'));
+        $this->assertSame(2, substr_count($compose, '${PERF_DB_MEMORY:-1024m}'));
+        $this->assertStringNotContainsString('1536m', $compose);
+
+        $code = $this->runnerCode();
+        $this->assertStringContainsString(': "${PERF_APP_MEMORY:=1024m}"', $code);
+        $this->assertStringContainsString(': "${PERF_DB_MEMORY:=1024m}"', $code);
+        $this->assertStringContainsString('fail 3 "the target\'s memory limits differ from staging\'s: give the reason in PERF_LIMITS_DIFFERENCE', $code);
+        $this->assertMatchesRegularExpression('/^    discover\n    limits\n\n    line ""\n    line "\*\*PREFLIGHT: PASS\*\*"$/m', $code);
+    }
+
+    public function test_the_runner_reads_staging_and_the_proxy_only_and_resolves_the_effective_timeouts(): void
+    {
+        $code = $this->runnerCode();
+
+        // Inside another service's container only the cat of BantuKasir's ingress files and a GET of the
+        // proxy's own API; inside the target, the monitor's reading of its processes.
+        preg_match_all('/docker exec [^\n]*/', $code, $execs);
+        $this->assertSame([
+            'docker exec "$app" sh -c \'cat /proc/[0-9]*/status 2>/dev/null\' 2>/dev/null | awk \'/^Name:/ { n = $2 } /^VmRSS:/ { if (n == "php-fpm") { c++; s += $2; if ($2 > m) m = $2 } } END { printf "%d;%d;%d", c, int(s / 1024), int(m / 1024) }\')"',
+            'docker exec "$PROXY" wget -qO- -T 5 "$PERF_PROXY_API" 2>/dev/null || true',
+            'docker exec "$PROXY" cat "$PERF_INGRESS_DIR/$file" 2>/dev/null || true)"',
+        ], $execs[0]);
+
+        // Every other command on staging's containers or the proxy reads: inspect, stats or ps.
+        foreach (explode("\n", $code) as $line) {
+            if (preg_match('/\$(\{)?(STAGING_APP|STAGING_DB|PROXY)\b/', $line) === 1 && preg_match_all('/\bdocker ([a-z]+)/', $line, $verbs) > 0) {
+                foreach ($verbs[1] as $verb) {
+                    $this->assertContains($verb, ['inspect', 'stats', 'ps', 'exec'], $line);
+                }
+            }
+        }
+
+        foreach (['php-fpm -tt', 'nginx -T', 'pg_catalog.pg_db_role_setting', 'harness timeouts < "$PERF_STATE_DIR/p3.in"', 'rm -f "$PERF_STATE_DIR/p3.in"'] as $part) {
+            $this->assertStringContainsString($part, $code);
+        }
+
+        // The arguments, variables and labels pass the inspection only by the keys of a timeout.
+        $this->assertStringContainsString("grep -iE '^--?(entrypoints\\.[a-z0-9_-]+\\.transport\\.respondingtimeouts\\.|serverstransport\\.forwardingtimeouts\\.)[a-z]+='", $code);
+        $this->assertStringContainsString("grep -E '^TRAEFIK_(ENTRYPOINTS_[A-Z0-9_]+_TRANSPORT_RESPONDINGTIMEOUTS|SERVERSTRANSPORT_FORWARDINGTIMEOUTS)_[A-Z]+='", $code);
+        $this->assertStringContainsString("grep -vE '\\\$2[aby]\\\$'", $code);
+    }
+
+    public function test_the_completeness_gate_ends_incomplete_with_status_7_when_a_measurement_is_missing(): void
+    {
+        $code = $this->runnerCode();
+
+        $this->assertSame(1, substr_count($code, '**RESULT: COMPLETE**'));
+        $this->assertStringContainsString('line "**RESULT: INCOMPLETE** — missing: ', $code);
+        $this->assertStringContainsString('line "COMPLETENESS missing=${#MISSING[@]} server_only=$SERVER_ONLY_MISSING"', $code);
+        $this->assertMatchesRegularExpression('/^        completeness \|\| exit 7$/m', $code);
+
+        foreach (['missing "P-1\'s hashes"', 'missing "a sample of every budget in run $run"', 'missing "P-2\'s pool and footprint"', 'missing "discovery of staging and the shared proxy" server-only', 'missing "staging\'s limits beside the target\'s" server-only', 'missing "P-3\'s timeouts of the shared proxy" server-only'] as $missing) {
+            $this->assertStringContainsString($missing, $code);
+        }
+
+        // The sanitizer fails a report that still holds a pattern, and the runner prints the report's SHA-256.
+        $this->assertStringContainsString('# Whatever is left of a pattern fails the report.', $this->file('tests/Performance/operator/perf01-runner.sh'));
+        $this->assertStringContainsString('report SHA-256: $(sha256sum "$REPORT" | cut -d\' \' -f1)', $code);
+        $this->assertMatchesRegularExpression('/^    status\)$/m', $code);
+    }
+
+    public function test_the_growth_job_runs_at_both_scales_rehearses_the_index_and_fails_on_unbounded(): void
+    {
+        $workflow = $this->file('.github/workflows/performance.yml');
+
+        $this->assertStringContainsString("            matrix:\n                scale: [50000, 100000]\n", $workflow);
+        $this->assertStringContainsString('php tests/Performance/perf.php growth-check --scale="$GROWTH_SCALE" | tee "$RUNNER_TEMP/growth.md"', $workflow);
+        $this->assertStringNotContainsString('[ "$status" -le 1 ]', $workflow);
+        $this->assertStringContainsString('php artisan release:migrate --environment=local --migrations="$MIGRATION" --backup-schedule-paused', $workflow);
+        $this->assertStringContainsString("grep -qx 'JOB_PASSED'", $workflow);
+        $this->assertStringContainsString('[ "$status" -eq 7 ]', $workflow);
+        $this->assertStringContainsString("grep -qE '^COMPLETENESS missing=([0-9]+) server_only=\\1\$' perf01-output/report.md", $workflow);
+    }
+
     public function test_the_workflow_pins_its_actions_and_publishes_no_image(): void
     {
         $workflow = $this->file('.github/workflows/performance.yml');
@@ -151,5 +232,13 @@ final class PerformanceTargetTest extends TestCase
     private function file(string $path): string
     {
         return (string) file_get_contents(self::projectRoot().'/'.$path);
+    }
+
+    /**
+     * The runner without its comment lines.
+     */
+    private function runnerCode(): string
+    {
+        return (string) preg_replace('/^\s*#.*$/m', '', $this->file('tests/Performance/operator/perf01-runner.sh'));
     }
 }

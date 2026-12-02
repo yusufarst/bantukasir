@@ -541,6 +541,8 @@ final class LedgerTablesTest extends DatabaseTestCase
         foreach ([
             // Stock history per product, and the replay's order.
             'stock_movements_product_sequence_unique' => 'CREATE UNIQUE INDEX stock_movements_product_sequence_unique ON public.stock_movements USING btree (product_id, product_sequence)',
+            // The stock history of every product, by time then identifier (TASK-048 R-1, D-161; G-1).
+            'stock_movements_recorded_at_id_index' => 'CREATE INDEX stock_movements_recorded_at_id_index ON public.stock_movements USING btree (recorded_at, id)',
             'stock_movements_receiving_line_unique' => 'CREATE UNIQUE INDEX stock_movements_receiving_line_unique ON public.stock_movements USING btree (receiving_line_id)',
             'acquisition_cost_evidence_movement_unique' => 'CREATE UNIQUE INDEX acquisition_cost_evidence_movement_unique ON public.acquisition_cost_evidence USING btree (movement_id)',
             // Every foreign-key column that no other key leads.

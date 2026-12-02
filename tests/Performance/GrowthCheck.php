@@ -2,6 +2,8 @@
 
 namespace Tests\Performance;
 
+use App\Domain\Access\Capabilities;
+use App\Domain\Access\Capability;
 use App\Models\User;
 use App\Queries\Audit\ActivityLog;
 use App\Queries\Inventory\Keyset;
@@ -14,17 +16,25 @@ use Tests\Harness\Fixtures\TokoContoh;
 /**
  * The second item of PERF01 (ACCEPTANCE_SUITES PERF01; TECHNICAL_RULES section 13.2, the ten-year growth
  * dataset "proves that indexes and keyset paging stay bounded"; TASK-043 review R-08, TASK-048 B-4;
- * D-159): on a growth dataset, each keyset list of the largest tables is read by the application's own
- * query as the Owner reads it — its first page, a page at the middle of its history and one near its
- * oldest row. Each page is timed, and read once more inside a transaction that is rolled back, whose
+ * D-159, D-161): on a growth dataset, each keyset list of the largest tables is read by the application's
+ * own query — the Sales as the Owner reads them and as a cashier reads her own (CAP-21), the activity log,
+ * the stock history of every product and that of the product with the most movements — at its first page,
+ * a page at the middle of its history and one near its oldest row. Each page is timed, and read once more
+ * inside a transaction that is rolled back and planned without parallel workers (Capture::serial), whose
  * statistics of PostgreSQL give the blocks it fetched from the tables and indexes of the schema and the
- * most rows it read from one table, by sequential and by index scans (pg_stat_xact_user_tables).
+ * most rows it read from one table, named, by sequential and by index scans (pg_stat_xact_user_tables).
  *
  * A list is BOUNDED when no page read more than EXAMINED_LIMIT rows of one table, and each deeper page
  * fetched at most DEPTH_FACTOR times the first page's blocks plus DEPTH_SLACK: the work of a page does
  * not grow with the depth of the history or the size of the table. The record also gives the rows, the
- * table size and the index size of each large table, and the trigram indexes. It reads only; it runs
- * where the harness runs (TokoContoh::ENVIRONMENTS) and never judges PERF01 as a whole.
+ * table size and the index size of each large table, and the trigram indexes, and its Markdown states the
+ * limits of a scaled dataset (LIMITATIONS; D-161 Q-4): a BOUNDED result is a measurement at its scale,
+ * never ten-year compliance and never FINAL_PASS. It reads only; it runs where the harness runs
+ * (TokoContoh::ENVIRONMENTS) and never judges PERF01 as a whole.
+ *
+ * @phpstan-type Page array{offset: int, medianMs: int, blocks: int, examined: int, table: string|null}
+ * @phpstan-type ListRecord array{rows: int, pages: array<string, Page>, verdict: string}
+ * @phpstan-type GrowthRecord array{verdict: string, lists: array<string, ListRecord>, tables: array<string, array{rows: int, tableBytes: int, indexBytes: int}>, trigramIndexes: list<array{index: string, table: string, bytes: int}>}
  */
 final class GrowthCheck
 {
@@ -41,17 +51,33 @@ final class GrowthCheck
     /** The depths of a list's pages, as the share of its rows that lie before the page. */
     public const array DEPTHS = ['first' => 0, 'middle' => 50, 'deep' => 95];
 
+    /** The lists that the check reads, in its order. */
+    public const array LISTS = ['sales', 'cashierSales', 'activity', 'movements', 'productMovements'];
+
+    /** What a BOUNDED result at a scale does not prove, printed with every record (D-161 Q-4). */
+    public const array LIMITATIONS = [
+        'The full ten-year volume (600,000 Sales, 1,500,000 lines and movements, 3,000,000 audit events) is not built; it stays an extrapolation.',
+        'A B-tree gains a level as its table grows, about one more block per descent: bounded, not constant.',
+        'The planner may choose another plan at the full size; an ordered read of one row on a matching index is the plan whose alternative grows with the table, which is an argument, not a measurement.',
+        'CI\'s dataset fits in memory; blocks fetched count reads from the cache and the disk alike, so the work compares and the time does not.',
+        'The data are synthetic (seed 43, spread evenly over the period); a shop\'s seasons and catalogue (gate G2 OPEN) differ.',
+        'The filtered views (dates, type, number, register, several products) are not measured; only the unfiltered lists, a cashier\'s own Sales and one product\'s history are.',
+        'Six other keyset lists use the same kind of neighbour check (sessions, receiving documents, manual issues, the cost worklist, unresolved requests, the security log) and the onboarding checklist a similar one; the growth dataset does not make them large, and they are not measured.',
+        'GitHub\'s runner is not the intended server.',
+    ];
+
     /** The timed reads of each page, of which the record keeps the median. */
     private const int REPEATS = 3;
 
     /**
-     * @return array{verdict: string, lists: array<string, array{rows: int, pages: array<string, array{offset: int, medianMs: int, blocks: int, examined: int}>, verdict: string}>, tables: array<string, array{rows: int, tableBytes: int, indexBytes: int}>, trigramIndexes: list<array{index: string, table: string, bytes: int}>}
+     * @return GrowthRecord
      */
     public static function run(): array
     {
         TokoContoh::build(DB::connection());
 
         $owner = User::query()->where('role_super_admin', true)->where('status', 'ACTIVE')->firstOrFail();
+        $cashier = self::cashier();
         $product = DB::table('stock_movements')->select('product_id')->groupBy('product_id')->orderByRaw('count(*) desc')->orderBy('product_id')->value('product_id');
 
         if (! is_int($product)) {
@@ -62,7 +88,12 @@ final class GrowthCheck
             'sales' => [
                 DB::table('sales')->count(),
                 static fn (int $offset) => self::position('sales', $offset),
-                static fn (?string $cursor): array => app(SaleRecords::class)->list($owner, ['from' => null, 'to' => null, 'number' => null, 'cashier' => null, 'register' => null, 'after' => $cursor, 'before' => null, 'perPage' => SaleRecords::PER_PAGE]),
+                static fn (?string $cursor): array => self::sales($owner, $cursor),
+            ],
+            'cashierSales' => [
+                DB::table('sales')->where('actor_user_id', $cashier->id)->count(),
+                static fn (int $offset) => self::position('sales', $offset, $cashier->id),
+                static fn (?string $cursor): array => self::sales($cashier, $cursor),
             ],
             'activity' => [
                 DB::table('audit_events')->count(),
@@ -117,22 +148,53 @@ final class GrowthCheck
     }
 
     /**
+     * One read of a page inside a transaction that is rolled back and plans without parallel workers, with
+     * what PostgreSQL counted for that transaction: the blocks fetched from the tables and indexes of the
+     * schema public, and the most rows read from one table by its sequential and index scans, with that
+     * table.
+     *
+     * @param  callable(): mixed  $read
+     * @return array{blocks: int, examined: int, table: string|null}
+     */
+    public static function cost(callable $read): array
+    {
+        DB::beginTransaction();
+
+        try {
+            Capture::serial();
+            $before = Capture::now();
+            $read();
+
+            return Capture::now()->since($before);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    /**
      * The record as the Markdown that the check prints, for the CI log and the evidence.
      *
-     * @param  array{verdict: string, lists: array<string, array{rows: int, pages: array<string, array{offset: int, medianMs: int, blocks: int, examined: int}>, verdict: string}>, tables: array<string, array{rows: int, tableBytes: int, indexBytes: int}>, trigramIndexes: list<array{index: string, table: string, bytes: int}>}  $record
+     * @param  GrowthRecord  $record
      */
-    public static function markdown(array $record): string
+    public static function markdown(array $record, ?int $scale = null): string
     {
         $lines = [
-            sprintf('**Growth check (PERF01 item 2): %s.** A list is BOUNDED when no page read more than %d rows of one table and no deeper page fetched more than %d times the first page\'s blocks plus %d.', $record['verdict'], self::EXAMINED_LIMIT, self::DEPTH_FACTOR, self::DEPTH_SLACK),
+            sprintf(
+                '**Growth check (PERF01 item 2)%s: %s.** A list is BOUNDED when no page read more than %d rows of one table and no deeper page fetched more than %d times the first page\'s blocks plus %d. Each page\'s counts come from one serial read (no parallel worker) in a transaction rolled back.',
+                $scale === null ? '' : sprintf(' at scale %d millionths of the ten-year volume', $scale),
+                $record['verdict'],
+                self::EXAMINED_LIMIT,
+                self::DEPTH_FACTOR,
+                self::DEPTH_SLACK,
+            ),
             '',
-            '| List | Rows | Page | Rows before it | Median ms | Blocks fetched | Most rows read of one table | Verdict |',
-            '| --- | --- | --- | --- | --- | --- | --- | --- |',
+            '| List | Rows | Page | Rows before it | Median ms | Blocks fetched | Most rows read of one table | That table | Verdict |',
+            '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
         ];
 
         foreach ($record['lists'] as $name => $list) {
             foreach ($list['pages'] as $depth => $page) {
-                $lines[] = sprintf('| %s | %d | %s | %d | %d | %d | %d | %s |', $name, $list['rows'], $depth, $page['offset'], $page['medianMs'], $page['blocks'], $page['examined'], $list['verdict']);
+                $lines[] = sprintf('| %s | %d | %s | %d | %d | %d | %d | %s | %s |', $name, $list['rows'], $depth, $page['offset'], $page['medianMs'], $page['blocks'], $page['examined'], $page['table'] ?? '—', $list['verdict']);
             }
         }
 
@@ -149,13 +211,50 @@ final class GrowthCheck
             $lines[] = sprintf('Trigram index %s on %s: %d bytes.', $index['index'], $index['table'], $index['bytes']);
         }
 
+        $lines[] = '';
+        $lines[] = 'A BOUNDED result is a measurement at this scale, never ten-year compliance and never FINAL_PASS by itself (D-161). What it does not prove:';
+        $lines[] = '';
+
+        foreach (self::LIMITATIONS as $number => $limitation) {
+            $lines[] = sprintf('%d. %s', $number + 1, $limitation);
+        }
+
         return implode("\n", $lines)."\n";
+    }
+
+    /**
+     * One page of the Sales in the viewer's scope, unfiltered (RP-201).
+     *
+     * @return array<mixed>
+     */
+    private static function sales(User $viewer, ?string $cursor): array
+    {
+        return app(SaleRecords::class)->list($viewer, ['from' => null, 'to' => null, 'number' => null, 'cashier' => null, 'register' => null, 'after' => $cursor, 'before' => null, 'perPage' => SaleRecords::PER_PAGE]);
+    }
+
+    /**
+     * The cashier whose own Sales the check reads: of the people who made Sales, the one with the most who
+     * holds CAP-21 and not CAP-22, so that the read is scoped to her own Sales (SEC-AZ-03).
+     */
+    private static function cashier(): User
+    {
+        $actors = DB::table('sales')->select('actor_user_id')->groupBy('actor_user_id')->orderByRaw('count(*) desc')->orderBy('actor_user_id')->pluck('actor_user_id')->all();
+
+        foreach ($actors as $actor) {
+            $user = is_int($actor) ? User::query()->find($actor) : null;
+
+            if ($user instanceof User && Capabilities::allows($user, Capability::Cap21) && ! Capabilities::allows($user, Capability::Cap22)) {
+                return $user;
+            }
+        }
+
+        throw new LogicException('The growth check needs a cashier\'s Sales.');
     }
 
     /**
      * @param  callable(int): (list<int|string>|null)  $position
      * @param  callable(string|null): array<mixed>  $read
-     * @return array{rows: int, pages: array<string, array{offset: int, medianMs: int, blocks: int, examined: int}>, verdict: string}
+     * @return ListRecord
      */
     private static function measure(int $rows, callable $position, callable $read): array
     {
@@ -184,42 +283,20 @@ final class GrowthCheck
             }
 
             sort($times);
-            $cost = self::costOf(static fn () => $read($cursor));
-            $pages[$depth] = ['offset' => $offset, 'medianMs' => $times[intdiv(count($times), 2)], 'blocks' => $cost['blocks'], 'examined' => $cost['examined']];
+            $cost = self::cost(static fn () => $read($cursor));
+            $pages[$depth] = ['offset' => $offset, 'medianMs' => $times[intdiv(count($times), 2)], 'blocks' => $cost['blocks'], 'examined' => $cost['examined'], 'table' => $cost['table']];
         }
 
         return ['rows' => $rows, 'pages' => $pages, 'verdict' => self::verdict($pages)];
     }
 
     /**
-     * One read of a page inside a transaction that is rolled back, with what PostgreSQL counted for that
-     * transaction: the blocks fetched from the tables and indexes of the schema public, and the most rows
-     * read from one table by its sequential and index scans.
-     *
-     * @param  callable(): mixed  $read
-     * @return array{blocks: int, examined: int}
-     */
-    private static function costOf(callable $read): array
-    {
-        DB::beginTransaction();
-
-        try {
-            $before = Capture::now();
-            $read();
-
-            return Capture::now()->since($before);
-        } finally {
-            DB::rollBack();
-        }
-    }
-
-    /**
      * The position of the row at this offset of a table read newest first by its time and key, as the
-     * list's cursor names it.
+     * list's cursor names it; for the Sales, of one actor's Sales when one is given.
      *
      * @return list<int|string>|null
      */
-    private static function position(string $table, int $offset): ?array
+    private static function position(string $table, int $offset, ?int $actor = null): ?array
     {
         $query = match ($table) {
             'sales' => DB::table('sales')->selectRaw("to_char(committed_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as at, id")->orderByDesc('committed_at'),
@@ -227,6 +304,11 @@ final class GrowthCheck
             'stock_movements' => DB::table('stock_movements')->selectRaw("to_char(recorded_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as at, id")->orderByDesc('recorded_at'),
             default => throw new LogicException('No keyset list of this table.'),
         };
+
+        if ($actor !== null) {
+            $query->where('actor_user_id', $actor);
+        }
+
         $row = $query->orderByDesc('id')->offset($offset)->first();
         $values = $row === null ? [] : (array) $row;
 

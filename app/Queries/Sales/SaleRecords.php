@@ -235,6 +235,13 @@ final class SaleRecords
     }
 
     /**
+     * Whether a Sale in the viewer's scope that the filters keep lies beyond the position. It asks for the
+     * nearest such Sale in the list's own index order, one row, so that its cost is one descent of
+     * `sales (committed_at, id)`, or of `(actor_user_id, committed_at, id)` for a cashier, whatever the
+     * page's depth (TASK-048 R-2, D-161): an `exists` is planned for its first match as though matches were
+     * spread through the table and reads, by a scan in the order of the inserts, every Sale on the other
+     * side of the position first (G-2).
+     *
      * @param  SaleFilters  $filters
      * @param  array{string, int}  $position
      */
@@ -242,8 +249,9 @@ final class SaleRecords
     {
         $query = self::scoped($viewer, $filters);
         self::beyond($query, Keyset::encode($position), $direction);
+        $order = $direction === '>' ? 'asc' : 'desc';
 
-        return $query->exists();
+        return $query->select('s.id')->orderBy('s.committed_at', $order)->orderBy('s.id', $order)->limit(1)->first() !== null;
     }
 
     /**

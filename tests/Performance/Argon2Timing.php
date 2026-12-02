@@ -72,6 +72,47 @@ final class Argon2Timing
         return implode("\n", $lines)."\n";
     }
 
+    /**
+     * P-2's check of the parameters against the application container's limit (TASK-048 R-4, D-161 Q-3):
+     * Argon2id holds its memory cost for each hash, so with the pool full, every worker at the largest size
+     * measured during the runs and hashing at once, the pool needs children × (worker + the set's memory
+     * cost). A set whose need exceeds the limit is no candidate for AC-048-02; the configured set must fit.
+     * The security parameters are never lowered here: a set that does not fit is reported, never replaced.
+     *
+     * @param  array<mixed>  $result  the content of argon2.json
+     * @return array{markdown: string, configuredFits: bool}
+     */
+    public static function fit(array $result, int $children, int $workerMib, int $limitMib): array
+    {
+        if ($children < 1 || $workerMib < 1 || $limitMib < 1) {
+            throw new InvalidArgumentException('--children, --worker and --limit are whole numbers of at least 1.');
+        }
+
+        $lines = [
+            sprintf('**P-2, the parameters within the limit:** %d workers × (the largest worker of %d MiB + the set\'s memory cost), within the application\'s limit of %d MiB.', $children, $workerMib, $limitMib),
+            '',
+            '| Set | Memory cost (MiB) | The pool full, hashing at once | Within the limit |',
+            '| --- | --- | --- | --- |',
+        ];
+        $configuredFits = false;
+
+        foreach (is_array($result['sets'] ?? null) ? $result['sets'] : [] as $set) {
+            $name = is_array($set) && is_string($set['name'] ?? null) ? $set['name'] : null;
+            $memory = is_array($set) && is_int($set['memoryKiB'] ?? null) ? $set['memoryKiB'] : null;
+
+            if ($name === null || $memory === null) {
+                throw new InvalidArgumentException('argon2.json holds a set without its name or memory cost.');
+            }
+
+            $need = $children * ($workerMib + (int) ceil($memory / 1024));
+            $fits = $need <= $limitMib;
+            $configuredFits = $name === 'configured' ? $fits : $configuredFits;
+            $lines[] = sprintf('| %s | %d | %d MiB | %s |', $name, (int) ceil($memory / 1024), $need, $fits ? 'yes: a candidate' : 'no: not a candidate at this limit');
+        }
+
+        return ['markdown' => implode("\n", $lines)."\n", 'configuredFits' => $configuredFits];
+    }
+
     private static function setting(string $name): int
     {
         $value = config('hashing.argon.'.$name);

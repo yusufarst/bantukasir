@@ -8,6 +8,9 @@
 # memory runs out, and the label com.bantukasir.perf=temporary. Nothing is published:
 # the network is internal, so no port reaches the host or the outside, and the
 # shared proxy, the firewall, staging and the other services are not touched.
+# The application and PostgreSQL default to 1,024 MiB each, staging's limits and
+# the proposed production baseline (D-161 Q-3); the runner compares them with
+# staging's actual limits before it starts.
 #
 # The operator never runs this file by hand: tests/Performance/operator/perf01-runner.sh
 # sets every variable below, makes every password and the application key at run time,
@@ -36,8 +39,8 @@ services:
         networks:
             - perf
         cpus: ${PERF_DB_CPUS:-1.0}
-        mem_limit: ${PERF_DB_MEMORY:-1536m}
-        memswap_limit: ${PERF_DB_MEMORY:-1536m}
+        mem_limit: ${PERF_DB_MEMORY:-1024m}
+        memswap_limit: ${PERF_DB_MEMORY:-1024m}
         oom_score_adj: 500
         pids_limit: 512
         labels: *perf-labels
@@ -110,8 +113,8 @@ services:
         networks:
             - perf
         cpus: ${PERF_APP_CPUS:-2.0}
-        mem_limit: ${PERF_APP_MEMORY:-1536m}
-        memswap_limit: ${PERF_APP_MEMORY:-1536m}
+        mem_limit: ${PERF_APP_MEMORY:-1024m}
+        memswap_limit: ${PERF_APP_MEMORY:-1024m}
         oom_score_adj: 500
         pids_limit: 256
         labels: *perf-labels

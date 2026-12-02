@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\DB;
  * pg_stat_get_xact_blocks_fetched), for GrowthCheck: the blocks fetched from the tables and indexes of
  * the schema public, and the rows read from each table by its sequential and index scans. Two captures
  * around a read inside one transaction give that read's cost.
+ *
+ * These counters are the session's own: a parallel worker's reads are not in them (TASK-048 F-5). The
+ * transaction of a capture therefore plans without parallel workers (serial()), so that its counts are
+ * the whole plan's and two captures of one read are equal (TASK-048 R-3 (a), D-161).
  */
 final readonly class Capture
 {
@@ -16,6 +20,15 @@ final readonly class Capture
      * @param  array<string, int>  $rows
      */
     private function __construct(public int $blocks, public array $rows) {}
+
+    /**
+     * No parallel worker for the rest of the current transaction (SET LOCAL), whose reads the session's
+     * counters would miss; the timed reads outside it keep the server's settings.
+     */
+    public static function serial(): void
+    {
+        DB::statement('set local max_parallel_workers_per_gather = 0');
+    }
 
     public static function now(): self
     {
@@ -34,19 +47,28 @@ final readonly class Capture
     }
 
     /**
-     * The cost between an earlier capture and this one: the blocks fetched, and the most rows read from
-     * one table.
+     * The cost between an earlier capture and this one: the blocks fetched, the most rows read from one
+     * table, and that table (the first by name when two read as many, as a page's joined tables may; null
+     * when no row was read).
      *
-     * @return array{blocks: int, examined: int}
+     * @return array{blocks: int, examined: int, table: string|null}
      */
     public function since(self $earlier): array
     {
         $examined = 0;
+        $table = null;
+        $tables = array_keys($this->rows);
+        sort($tables);
 
-        foreach ($this->rows as $table => $read) {
-            $examined = max($examined, $read - ($earlier->rows[$table] ?? 0));
+        foreach ($tables as $name) {
+            $read = $this->rows[$name] - ($earlier->rows[$name] ?? 0);
+
+            if ($read > $examined) {
+                $examined = $read;
+                $table = $name;
+            }
         }
 
-        return ['blocks' => $this->blocks - $earlier->blocks, 'examined' => $examined];
+        return ['blocks' => $this->blocks - $earlier->blocks, 'examined' => $examined, 'table' => $table];
     }
 }

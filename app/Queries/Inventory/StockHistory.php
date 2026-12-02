@@ -181,7 +181,10 @@ final class StockHistory
     }
 
     /**
-     * Whether a movement that the filters keep lies beyond the position.
+     * Whether a movement that the filters keep lies beyond the position. It asks for the nearest such
+     * movement in the list's own order, one row — by `stock_movements (recorded_at, id)`, or by the
+     * product's sequence for one product — so that its cost does not grow with the page's depth or the
+     * table (TASK-048 R-2, D-161; G-1). Only the identifier is read; the joins and filters are the list's.
      *
      * @param  array{products: list<int>, type: string|null, from: string|null, to: string|null, after: string|null, before: string|null, perPage: int}  $filters
      * @param  list<int|string>  $position
@@ -190,8 +193,10 @@ final class StockHistory
     {
         $query = $this->scoped($filters);
         self::beyond($query, $byProduct, Keyset::encode($position), $direction);
+        // Newer rows are read oldest first, older rows newest first: the nearest one comes first.
+        self::order($query, $byProduct, $direction === '>');
 
-        return $query->exists();
+        return $query->select('m.id')->limit(1)->first() !== null;
     }
 
     /**

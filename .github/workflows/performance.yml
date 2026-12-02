@@ -1,8 +1,9 @@
-# The performance workflow of TASK-048 (DECISIONS D-159; ACCEPTANCE_SUITES PERF01;
+# The performance workflow of TASK-048 (DECISIONS D-159, D-161; ACCEPTANCE_SUITES PERF01;
 # ENVIRONMENTS sections 2 and 17.2), on a push of a task/ branch that changes the
-# performance harness, its image or this file, and by hand on develop. Synthetic data
-# only; no secret, no environment, no registry: its only credential is the token that
-# GitHub issues to it, read-only, and its one output beside the logs is the artifact.
+# performance harness, its image, the list queries, the migrations or this file, and by
+# hand on develop. Synthetic data only; no secret, no environment, no registry: its only
+# credential is the token that GitHub issues to it, read-only, and its one output beside
+# the logs is the artifact.
 #
 #   Performance bundle  builds the release stage and the performance image on it once
 #                       (docker/perf/Dockerfile; never on the server, never a release:
@@ -11,12 +12,15 @@
 #                       removes the rehearsal's environment, and keeps the bundle as the
 #                       run's artifact for 14 days: the operator downloads it and runs it
 #                       on the intended server (tests/Performance/operator/perf01-runner.sh).
-#   Growth dataset      builds the ten-year growth dataset through the Actions at a scale
-#                       that fits the job (GROWTH_SCALE millionths), then measures whether
-#                       the keyset paging and the indexes of the largest tables stay bounded
-#                       (PERF01 item 2; tests/Performance/GrowthCheck.php), in the
-#                       containers of the local environment; its verdict is evidence, and
-#                       only a check that cannot run fails the job.
+#                       The rehearsal has no staging and no shared proxy, so its report is
+#                       INCOMPLETE by exactly those measurements, and by no other (D-161 Q-5).
+#   Growth dataset      builds the ten-year growth dataset through the Actions at two scales,
+#                       50,000 and 100,000 millionths, one job each (D-161 Q-4); rehearses the
+#                       migration of the index stock_movements (recorded_at, id) on it with the
+#                       migration job of RB-20 (REL-21, REL-22); then measures whether the keyset
+#                       paging and the indexes of the largest tables stay bounded (PERF01 item 2;
+#                       tests/Performance/GrowthCheck.php), in the containers of the local
+#                       environment. Any UNBOUNDED list fails the job (D-160, D-161).
 #
 # Neither job is part of the command contract of TEST_STRATEGY section 7, which ci.yml
 # runs; neither publishes anything but the artifact.
@@ -31,13 +35,10 @@ on:
             - "tests/Harness/Fixtures/TokoContoh.php"
             - "docker/perf/**"
             - "database/setup/setup.sql"
+            - "database/migrations/**"
+            - "app/Queries/**"
             - ".github/workflows/performance.yml"
     workflow_dispatch:
-        inputs:
-            growth_scale:
-                description: "The growth dataset's scale in millionths of TECHNICAL_RULES section 13.2"
-                required: false
-                default: "50000"
 
 concurrency:
     group: performance-${{ github.ref }}
@@ -62,7 +63,11 @@ jobs:
                   PERF_HEAD: ${{ github.sha }}
               run: bash tests/Performance/operator/build-bundle.sh "$RUNNER_TEMP/perf01-bundle"
 
+            # The rehearsal's report must be INCOMPLETE by exactly the measurements that only the intended
+            # server gives (staging's discovery and limits, the shared proxy's timeouts): exit status 7 with
+            # every missing measurement one of those.
             - name: Rehearse the operator runner from the bundle (synthetic, small, not PERF01 evidence)
+              shell: bash
               env:
                   PERF_REHEARSAL: "1"
                   PERF_SCALE: "2000"
@@ -73,7 +78,13 @@ jobs:
                   PERF_DISK_MIN_GIB: "5"
                   PERF_LOAD_MAX: "100"
                   PERF_HOST_KIND: "GitHub-hosted runner ubuntu-24.04, a rehearsal of the performance target"
-              run: bash "$RUNNER_TEMP/perf01-bundle/perf01-runner.sh" run
+              run: |
+                  status=0
+                  bash "$RUNNER_TEMP/perf01-bundle/perf01-runner.sh" run || status=$?
+                  echo "RUNNER_EXIT $status"
+                  grep -E '^COMPLETENESS ' perf01-output/report.md
+                  [ "$status" -eq 7 ]
+                  grep -qE '^COMPLETENESS missing=([0-9]+) server_only=\1$' perf01-output/report.md
 
             - name: Show the rehearsal's report
               if: always()
@@ -97,9 +108,13 @@ jobs:
                   compression-level: 0
 
     growth:
-        name: Growth dataset
+        name: Growth dataset (${{ matrix.scale }})
         runs-on: ubuntu-24.04
         timeout-minutes: 55
+        strategy:
+            fail-fast: false
+            matrix:
+                scale: [50000, 100000]
         steps:
             - name: Check out the repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,25 +129,42 @@ jobs:
 
             - name: Build the growth dataset through the Actions
               env:
-                  GROWTH_SCALE: ${{ inputs.growth_scale || '50000' }}
+                  GROWTH_SCALE: ${{ matrix.scale }}
               run: docker compose exec -T app php tests/Performance/perf.php dataset --dataset=growth --scale="$GROWTH_SCALE"
+
+            # R-1 on populated synthetic data (REL-21, REL-22; D-161): CI's own database forgets the index and
+            # its migration, as the local superuser; then the migration job of RB-20 builds it concurrently with
+            # the verification queries of REL-20 (no invalid index among them), timed.
+            - name: Rehearse the index migration on the populated dataset
+              shell: bash
+              env:
+                  MIGRATION: 2026_12_03_000001_add_stock_movements_recorded_at_id_index
+              run: |
+                  docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d bantukasir \
+                      -c "DROP INDEX public.stock_movements_recorded_at_id_index" \
+                      -c "DELETE FROM public.migrations WHERE migration = '$MIGRATION'"
+                  movements="$(docker compose exec -T db psql -X -At -U postgres -d bantukasir -c 'select count(*) from public.stock_movements')"
+                  started="$(date +%s%N)"
+                  docker compose exec -T app php artisan release:migrate --environment=local --migrations="$MIGRATION" --backup-schedule-paused | tee "$RUNNER_TEMP/rehearsal.log"
+                  elapsed_ms=$(( ($(date +%s%N) - started) / 1000000 ))
+                  grep -qx 'JOB_PASSED' "$RUNNER_TEMP/rehearsal.log"
+                  valid="$(docker compose exec -T db psql -X -At -U postgres -d bantukasir -c "select i.indisvalid from pg_catalog.pg_index i join pg_catalog.pg_class c on c.oid = i.indexrelid where c.relname = 'stock_movements_recorded_at_id_index'")"
+                  [ "$valid" = t ]
+                  echo "**R-1 rehearsed at scale ${{ matrix.scale }}:** release:migrate built stock_movements_recorded_at_id_index concurrently on $movements movements, valid, JOB_PASSED, the whole job in ${elapsed_ms} ms." | tee -a "$GITHUB_STEP_SUMMARY"
 
             # The planner's statistics of the built dataset, as autovacuum keeps them on a server, so that
             # each page is planned on the dataset's real sizes; as the local superuser, CI's own database.
             - name: Analyze the local database
               run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d bantukasir -c ANALYZE
 
-            # The check is a measurement, as PERF01's runs are: an UNBOUNDED list (exit 1) is its result,
-            # recorded in the summary for TASK-048's record and its change control (scope item 4); only a
-            # check that could not run (exit 2) fails the job.
+            # Any UNBOUNDED list fails the job (D-160: no UNBOUNDED result is accepted); a BOUNDED result is a
+            # measurement at its scale, never ten-year compliance (D-161 Q-4).
             - name: Check the paging and the indexes of the largest tables
               shell: bash
+              env:
+                  GROWTH_SCALE: ${{ matrix.scale }}
               run: |
-                  status=0
-                  docker compose exec -T app php tests/Performance/perf.php growth-check > "$RUNNER_TEMP/growth.md" || status=$?
-                  cat "$RUNNER_TEMP/growth.md"
-                  echo "GROWTH_CHECK_EXIT $status"
-                  [ "$status" -le 1 ]
+                  docker compose exec -T app php tests/Performance/perf.php growth-check --scale="$GROWTH_SCALE" | tee "$RUNNER_TEMP/growth.md"
 
             - name: Show the growth check
               if: always()
