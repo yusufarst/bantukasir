@@ -287,21 +287,22 @@ final class TimeoutResolver
             return array_map(static fn (string $name): array => self::missing($layer, $name, 'pg_db_role_setting could not be read'), array_keys(self::ROLE_LIMITS));
         }
 
-        $values = [];
+        // Each limit's text as the role sets it, or null when the role does not set it.
+        $values = array_fill_keys(array_keys(self::ROLE_LIMITS), null);
 
         foreach (preg_split('/\R/', $settings) ?: [] as $line) {
-            if (preg_match('/^([a-z_]+)=(.*)$/D', trim($line), $match) === 1) {
+            if (preg_match('/^([a-z_]+)=(.*)$/D', trim($line), $match) === 1 && array_key_exists($match[1], $values)) {
                 $values[$match[1]] = $match[2];
             }
         }
 
         $result = [];
 
-        foreach (array_keys(self::ROLE_LIMITS) as $name) {
-            $seconds = isset($values[$name]) ? self::seconds($values[$name], true) : 0.0;
+        foreach ($values as $name => $text) {
+            $seconds = $text === null ? 0.0 : self::seconds($text, true);
             $result[] = $seconds === null
                 ? self::missing($layer, $name, 'pg_db_role_setting holds a value that is no duration')
-                : self::resolved($layer, $name, $seconds, isset($values[$name]) ? 'pg_db_role_setting of the target, made by ENV-30\'s script' : 'not set for the role: PostgreSQL\'s default, none');
+                : self::resolved($layer, $name, $seconds, $text === null ? 'not set for the role: PostgreSQL\'s default, none' : 'pg_db_role_setting of the target, made by ENV-30\'s script');
         }
 
         return $result;
@@ -624,7 +625,7 @@ final class TimeoutResolver
             ],
             [
                 'rule' => 'The application\'s limit is 60 s, and the client waits longer',
-                'holds' => $application === null ? null : (abs($application - self::APPLICATION_SECONDS) < 0.0001 && self::CLIENT_SECONDS > $application),
+                'holds' => $application === null ? null : (abs($application - self::APPLICATION_SECONDS) < 0.0001 && $application < self::CLIENT_SECONDS),
                 'detail' => $application === null ? 'request_terminate_timeout MISSING' : sprintf('application %s s, client %d s', self::number($application), self::CLIENT_SECONDS),
             ],
             [

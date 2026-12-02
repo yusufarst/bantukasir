@@ -344,8 +344,20 @@ final class GrowthCheck
                     continue;
                 }
 
-                $row = (array) ($connection->selectOne('explain (analyze, buffers, timing off, summary off, format json) '.$sql, $bindings) ?? []);
-                $json = $row['QUERY PLAN'] ?? null;
+                // The text is the query builder's own, never a value; Laravel's raw-SQL methods take a constant
+                // text only (RawSqlRule), so it is prepared on the connection's own PDO and bound by Laravel's
+                // own binding of these values, exactly as the read ran (TR-VAL-07).
+                $explain = $connection->getPdo()->prepare('explain (analyze, buffers, timing off, summary off, format json) '.$sql);
+
+                if ($explain === false) {
+                    $plans[] = 'no plan';
+
+                    continue;
+                }
+
+                $connection->bindValues($explain, $connection->prepareBindings($bindings));
+                $explain->execute();
+                $json = $explain->fetchColumn();
                 $decoded = is_string($json) ? json_decode($json, true, 512, JSON_THROW_ON_ERROR) : null;
                 $plan = is_array($decoded) && is_array($decoded[0] ?? null) && is_array($decoded[0]['Plan'] ?? null) ? $decoded[0]['Plan'] : null;
                 $plans[] = $plan === null ? 'no plan' : self::node($plan);
