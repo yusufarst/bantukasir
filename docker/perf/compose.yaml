@@ -104,7 +104,7 @@ services:
             PERF_LOAD_TOOL: "k6 2.3.0"
             # 1 only in CI's rehearsal, whose records say NOT_RUN (tests/Performance/Recorder.php).
             PERF_REHEARSAL: ${PERF_REHEARSAL:-}
-            PERF_HOST: ${PERF_HOST_KIND:-the intended server, the performance target's containers}
+            PERF_HOST: ${PERF_HOST_KIND:-the intended server, the containers of the performance target}
         volumes:
             - perf-results:/var/www/html/storage/app/perf
         networks:

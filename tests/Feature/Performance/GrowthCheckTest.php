@@ -28,10 +28,12 @@ final class GrowthCheckTest extends DatabaseTestCase
             $this->assertSame(['first', 'middle', 'deep'], array_keys($list['pages']), $name);
 
             foreach ($list['pages'] as $depth => $page) {
-                // Each page fetched blocks of the schema, and read rows of its tables.
+                // Each page fetched blocks of the schema; the deep page of a small history may be empty,
+                // read by an index alone, so only the first page surely read rows of its tables.
                 $this->assertGreaterThan(0, $page['blocks'], $name.' '.$depth);
-                $this->assertGreaterThan(0, $page['examined'], $name.' '.$depth);
             }
+
+            $this->assertGreaterThan(0, $list['pages']['first']['examined'], $name);
 
             $this->assertSame(0, $list['pages']['first']['offset']);
             $this->assertGreaterThan($list['pages']['middle']['offset'], $list['pages']['deep']['offset']);

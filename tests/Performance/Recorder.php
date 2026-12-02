@@ -244,7 +244,9 @@ final class Recorder
 
     private static function fpmMaxChildren(): ?int
     {
-        $file = base_path('docker/app/php-fpm.conf');
+        // The repository's file in the local environment; the image's copy of it in the performance image,
+        // which holds no folder docker/ (docker/app/Dockerfile).
+        $file = is_readable(base_path('docker/app/php-fpm.conf')) ? base_path('docker/app/php-fpm.conf') : '/usr/local/etc/php-fpm.d/zzz-bantukasir.conf';
         $conf = is_readable($file) ? (string) file_get_contents($file) : '';
 
         return preg_match('/^pm\.max_children\s*=\s*([0-9]+)$/m', $conf, $match) === 1 ? (int) $match[1] : null;

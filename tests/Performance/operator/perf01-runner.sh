@@ -73,7 +73,7 @@ PROJECT=bantukasir-perf
 : "${PERF_PROXY_CONTAINER:=}"
 : "${PERF_INGRESS_FILE:=}"
 : "${PERF_REHEARSAL:=}"
-: "${PERF_HOST_KIND:=the intended server, the performance target's containers}"
+: "${PERF_HOST_KIND:=the intended server, the containers of the performance target}"
 export PERF_APP_CPUS PERF_APP_MEMORY PERF_DB_CPUS PERF_DB_MEMORY PERF_K6_CPUS PERF_K6_MEMORY PERF_REHEARSAL PERF_HOST_KIND
 
 COMPOSE_FILE_PATH="$PERF_BUNDLE/compose.yaml"
@@ -280,8 +280,10 @@ container_of() {
 }
 
 monitor_loop() {
-    local app db names stamp available load1 phase k6 workers alias name
+    local app db stamp available load1 phase k6 workers alias name
     declare -A aliases=()
+    # The monitor's own subshell keeps sampling when one reading fails (a container that just ended).
+    set +e +o pipefail
     app="$(container_of perf-app)"
     db="$(container_of perf-db)"
     alias=0
@@ -296,7 +298,7 @@ monitor_loop() {
         load1="$(cut -d' ' -f1 /proc/loadavg)"
         phase="$(cat "$PERF_STATE_DIR/phase" 2>/dev/null || echo unknown)"
         k6="$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=k6" | head -n 1)"
-        workers="$(docker exec "$app" sh -c 'cat /proc/[0-9]*/status 2>/dev/null' 2>/dev/null | awk '/^Name:/ { n = $2 } /^VmRSS:/ { if (n == "php-fpm") { c++; s += $2; if ($2 > m) m = $2 } } END { printf "%d;%d;%d", c, int(s / 1024), int(m / 1024) }' || echo "0;0;0")"
+        workers="$(docker exec "$app" sh -c 'cat /proc/[0-9]*/status 2>/dev/null' 2>/dev/null | awk '/^Name:/ { n = $2 } /^VmRSS:/ { if (n == "php-fpm") { c++; s += $2; if ($2 > m) m = $2 } } END { printf "%d;%d;%d", c, int(s / 1024), int(m / 1024) }')"
         docker stats --no-stream --format '{{.ID}};{{.Name}};{{.MemUsage}};{{.CPUPerc}}' "$app" "$db" ${k6:+"$k6"} $PERF_OBSERVE 2>/dev/null \
             | while IFS=';' read -r id cname usage cpu; do
                 [ -n "$cname" ] || continue

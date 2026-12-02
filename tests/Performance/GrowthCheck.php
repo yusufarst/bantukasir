@@ -61,26 +61,22 @@ final class GrowthCheck
         $lists = [
             'sales' => [
                 DB::table('sales')->count(),
-                static fn (int $offset): ?array => self::position('sales', $offset),
+                static fn (int $offset) => self::position('sales', $offset),
                 static fn (?string $cursor): array => app(SaleRecords::class)->list($owner, ['from' => null, 'to' => null, 'number' => null, 'cashier' => null, 'register' => null, 'after' => $cursor, 'before' => null, 'perPage' => SaleRecords::PER_PAGE]),
             ],
             'activity' => [
                 DB::table('audit_events')->count(),
-                static fn (int $offset): ?array => self::position('audit_events', $offset),
+                static fn (int $offset) => self::position('audit_events', $offset),
                 static fn (?string $cursor): array => app(ActivityLog::class)->list(['from' => null, 'to' => null, 'user' => null, 'action' => null, 'product' => null, 'session' => null, 'reference' => null, 'after' => $cursor, 'before' => null, 'perPage' => ActivityLog::PER_PAGE], true),
             ],
             'movements' => [
                 DB::table('stock_movements')->count(),
-                static fn (int $offset): ?array => self::position('stock_movements', $offset),
+                static fn (int $offset) => self::position('stock_movements', $offset),
                 static fn (?string $cursor): array => app(StockHistory::class)(['products' => [], 'type' => null, 'from' => null, 'to' => null, 'after' => $cursor, 'before' => null, 'perPage' => StockHistory::PER_PAGE]),
             ],
             'productMovements' => [
                 DB::table('stock_movements')->where('product_id', $product)->count(),
-                static function (int $offset) use ($product): ?array {
-                    $sequence = DB::table('stock_movements')->where('product_id', $product)->orderByDesc('product_sequence')->offset($offset)->value('product_sequence');
-
-                    return is_int($sequence) ? [$sequence] : null;
-                },
+                static fn (int $offset) => self::sequenceAt($product, $offset),
                 static fn (?string $cursor): array => app(StockHistory::class)(['products' => [$product], 'type' => null, 'from' => null, 'to' => null, 'after' => $cursor, 'before' => null, 'perPage' => StockHistory::PER_PAGE]),
             ],
         ];
@@ -235,6 +231,19 @@ final class GrowthCheck
         $values = $row === null ? [] : (array) $row;
 
         return is_string($values['at'] ?? null) && is_int($values['id'] ?? null) ? [$values['at'], $values['id']] : null;
+    }
+
+    /**
+     * The position of the movement at this offset of a product's history, newest first, as the list by
+     * product names it: its sequence.
+     *
+     * @return list<int>|null
+     */
+    private static function sequenceAt(int $product, int $offset): ?array
+    {
+        $sequence = DB::table('stock_movements')->where('product_id', $product)->orderByDesc('product_sequence')->offset($offset)->value('product_sequence');
+
+        return is_int($sequence) ? [$sequence] : null;
     }
 
     /**

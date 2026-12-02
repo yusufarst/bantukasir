@@ -198,14 +198,14 @@ final class DatasetTest extends DatabaseTestCase
             'op_barcode_lookup' => ['type' => 'trend', 'values' => ['p(95)' => 41.7, 'max' => 60.1, 'count' => 30]],
             'op_sale_50_lines' => ['type' => 'trend', 'values' => ['p(95)' => 2400.0, 'max' => 2600.0, 'count' => 12]],
         ]];
-        $environment = $this->app['env'];
+        $environment = app()['env'];
         // D-159: the environment of the performance target; the record reads no marker.
-        $this->app['env'] = Recorder::TARGET;
+        app()['env'] = Recorder::TARGET;
 
         try {
             $record = Recorder::record($plan, $summaryOfTool, ReconciliationRuns::CLEAN, 250);
         } finally {
-            $this->app['env'] = $environment;
+            app()['env'] = $environment;
         }
 
         $this->assertSame('MEASURED', $record['perf01']);

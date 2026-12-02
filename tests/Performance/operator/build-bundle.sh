@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 
-OUT="${1:?the bundle's folder}"
+OUT="${1:?the folder of the bundle}"
 REVISION="$(git rev-parse HEAD)"
 SHORT="${REVISION:0:12}"
 RELEASE="bantukasir-release:perf-$SHORT"
@@ -42,3 +42,7 @@ cp tests/Performance/operator/perf01-runner.sh docker/perf/compose.yaml database
 
 (cd "$OUT" && sha256sum bantukasir-perf-image.tar.gz perf01-runner.sh compose.yaml setup.sql perf01.js bundle.env > SHA256SUMS)
 cat "$OUT/bundle.env" "$OUT/SHA256SUMS"
+
+# The image leaves this machine's store, so that the rehearsal loads it from the bundle's archive,
+# as the operator's run does.
+docker image rm "$IMAGE" > /dev/null
