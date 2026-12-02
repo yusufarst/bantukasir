@@ -47,6 +47,13 @@ final class GrowthCheckTest extends DatabaseTestCase
             $this->assertSame(0, $list['pages']['first']['offset']);
             $this->assertGreaterThan($list['pages']['middle']['offset'], $list['pages']['deep']['offset']);
             $this->assertSame('BOUNDED', $list['verdict'], $name);
+
+            // The plans of its deepest page, the page's statement first, each with its actual rows.
+            $this->assertNotSame([], $list['plans'], $name);
+
+            foreach ($list['plans'] as $plan) {
+                $this->assertMatchesRegularExpression('/^[A-Z][A-Za-z ]+.* rows=\d+.* blocks=\d+/', $plan, $name);
+            }
         }
 
         // The cashier's list is her own Sales only, fewer than all.
@@ -63,6 +70,7 @@ final class GrowthCheckTest extends DatabaseTestCase
         $this->assertMatchesRegularExpression('/^\| sales \| 60 \| first \| 0 \| \d+ \| \d+ \| \d+ \| [a-z_]+ \| BOUNDED \|$/m', $table);
         $this->assertStringContainsString('| cashierSales |', $table);
         $this->assertStringContainsString('never ten-year compliance and never FINAL_PASS', $table);
+        $this->assertMatchesRegularExpression('/^- movements, statement 1: `[A-Z].* on stock_movements .*`$/m', $table);
         $this->assertStringContainsString('8. '.GrowthCheck::LIMITATIONS[7], $table);
 
         // Two captures of one page give the same counts (F-5): serial, so no parallel worker's reads are

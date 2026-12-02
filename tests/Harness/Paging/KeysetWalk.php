@@ -46,7 +46,10 @@ trait KeysetWalk
 
         try {
             $this->walk($read, $expected, $label);
-            $queries = array_values(array_map(static fn (array $entry): string => is_string($entry['query'] ?? null) ? $entry['query'] : '', DB::getQueryLog()));
+
+            foreach (DB::getQueryLog() as $entry) {
+                $queries[] = $entry['query'];
+            }
         } finally {
             DB::disableQueryLog();
             DB::flushQueryLog();

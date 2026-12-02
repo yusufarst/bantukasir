@@ -33,7 +33,7 @@ use Tests\Harness\Fixtures\TokoContoh;
  * (TokoContoh::ENVIRONMENTS) and never judges PERF01 as a whole.
  *
  * @phpstan-type Page array{offset: int, medianMs: int, blocks: int, examined: int, table: string|null}
- * @phpstan-type ListRecord array{rows: int, pages: array<string, Page>, verdict: string}
+ * @phpstan-type ListRecord array{rows: int, pages: array<string, Page>, verdict: string, plans: list<string>}
  * @phpstan-type GrowthRecord array{verdict: string, lists: array<string, ListRecord>, tables: array<string, array{rows: int, tableBytes: int, indexBytes: int}>, trigramIndexes: list<array{index: string, table: string, bytes: int}>}
  */
 final class GrowthCheck
@@ -212,6 +212,16 @@ final class GrowthCheck
         }
 
         $lines[] = '';
+        $lines[] = 'Plans of the deepest page of each list, each statement in its order (EXPLAIN ANALYZE, serial; actual rows, × loops):';
+        $lines[] = '';
+
+        foreach ($record['lists'] as $name => $list) {
+            foreach ($list['plans'] as $number => $plan) {
+                $lines[] = sprintf('- %s, statement %d: `%s`', $name, $number + 1, $plan);
+            }
+        }
+
+        $lines[] = '';
         $lines[] = 'A BOUNDED result is a measurement at this scale, never ten-year compliance and never FINAL_PASS by itself (D-161). What it does not prove:';
         $lines[] = '';
 
@@ -259,6 +269,8 @@ final class GrowthCheck
     private static function measure(int $rows, callable $position, callable $read): array
     {
         $pages = [];
+        $deepest = null;
+        $measured = false;
 
         foreach (self::DEPTHS as $depth => $share) {
             $offset = intdiv($rows * $share, 100);
@@ -285,9 +297,109 @@ final class GrowthCheck
             sort($times);
             $cost = self::cost(static fn () => $read($cursor));
             $pages[$depth] = ['offset' => $offset, 'medianMs' => $times[intdiv(count($times), 2)], 'blocks' => $cost['blocks'], 'examined' => $cost['examined'], 'table' => $cost['table']];
+            $deepest = $cursor;
+            $measured = true;
         }
 
-        return ['rows' => $rows, 'pages' => $pages, 'verdict' => self::verdict($pages)];
+        // The plans of the deepest page measured, where the work would grow if it grew (D-161 Q-4).
+        $plans = $measured ? self::plans(static fn () => $read($deepest)) : [];
+
+        return ['rows' => $rows, 'pages' => $pages, 'verdict' => self::verdict($pages), 'plans' => $plans];
+    }
+
+    /**
+     * The plan of each statement that one read of a page runs, with PostgreSQL's actual rows and loops per
+     * node (EXPLAIN ANALYZE, without parallel workers, in a transaction that is rolled back), one line each.
+     * The statements are the query builder's own text, read from the query log, with their values bound as
+     * parameters, never written into the text (TR-VAL-07); each is a read, run again only to be explained.
+     *
+     * @param  callable(): mixed  $read
+     * @return list<string>
+     */
+    public static function plans(callable $read): array
+    {
+        $connection = DB::connection();
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+
+        try {
+            $read();
+            $statements = $connection->getQueryLog();
+        } finally {
+            $connection->disableQueryLog();
+            $connection->flushQueryLog();
+        }
+
+        $plans = [];
+        $connection->beginTransaction();
+
+        try {
+            Capture::serial();
+
+            foreach ($statements as $statement) {
+                $sql = $statement['query'];
+                $bindings = array_values($statement['bindings']);
+
+                if (preg_match('/^select\s/i', $sql) !== 1) {
+                    continue;
+                }
+
+                $row = (array) ($connection->selectOne('explain (analyze, buffers, timing off, summary off, format json) '.$sql, $bindings) ?? []);
+                $json = $row['QUERY PLAN'] ?? null;
+                $decoded = is_string($json) ? json_decode($json, true, 512, JSON_THROW_ON_ERROR) : null;
+                $plan = is_array($decoded) && is_array($decoded[0] ?? null) && is_array($decoded[0]['Plan'] ?? null) ? $decoded[0]['Plan'] : null;
+                $plans[] = $plan === null ? 'no plan' : self::node($plan);
+            }
+        } finally {
+            $connection->rollBack();
+        }
+
+        return $plans;
+    }
+
+    /**
+     * One node of a plan and its children, as one line: its type, its direction, its index and its table,
+     * its actual rows (× its loops when more than one), and for the top node the blocks it read.
+     *
+     * @param  array<array-key, mixed>  $node
+     */
+    private static function node(array $node, bool $top = true): string
+    {
+        $text = self::field($node, 'Node Type');
+        $direction = self::field($node, 'Scan Direction');
+        $index = self::field($node, 'Index Name');
+        $relation = self::field($node, 'Relation Name');
+        $rows = is_int($node['Actual Rows'] ?? null) ? $node['Actual Rows'] : 0;
+        $loops = is_int($node['Actual Loops'] ?? null) ? $node['Actual Loops'] : 1;
+
+        $text .= $direction === 'Backward' ? ' Backward' : '';
+        $text .= $index === '' ? '' : ' using '.$index;
+        $text .= $relation === '' ? '' : ' on '.$relation;
+        $text .= ' rows='.$rows.($loops > 1 ? '×'.$loops : '');
+
+        if ($top) {
+            $hit = is_int($node['Shared Hit Blocks'] ?? null) ? $node['Shared Hit Blocks'] : 0;
+            $read = is_int($node['Shared Read Blocks'] ?? null) ? $node['Shared Read Blocks'] : 0;
+            $text .= ' blocks='.($hit + $read);
+        }
+
+        $children = [];
+
+        foreach (is_array($node['Plans'] ?? null) ? $node['Plans'] : [] as $child) {
+            if (is_array($child)) {
+                $children[] = self::node($child, false);
+            }
+        }
+
+        return $children === [] ? $text : $text.' { '.implode('; ', $children).' }';
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $node
+     */
+    private static function field(array $node, string $name): string
+    {
+        return is_string($node[$name] ?? null) ? $node[$name] : '';
     }
 
     /**
